@@ -1,0 +1,57 @@
+groups:
+  - name: llm_observability_slos
+    interval: 15s
+    rules:
+      - alert: LLMProxyDown
+        expr: up{job="llm-observability-proxy"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "LLM observability proxy scrape target is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for more than 30 seconds."
+
+      - alert: LLMHighTokenEntropyP95
+        expr: histogram_quantile(0.95, sum by (le, model, quant, experiment) (rate(llm_obs_token_entropy_nats_bucket[5m]))) > 1.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High p95 token entropy on {{ $labels.model }}"
+          description: "p95 token entropy is {{ $value | printf \"%.3f\" }} nats for model={{ $labels.model }} quant={{ $labels.quant }} experiment={{ $labels.experiment }}."
+
+      - alert: LLMHighStreamPerplexity
+        expr: histogram_quantile(0.95, sum by (le, model, quant) (rate(llm_obs_stream_perplexity_bucket[5m]))) > 5.0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated stream perplexity on {{ $labels.model }}"
+          description: "p95 stream perplexity is {{ $value | printf \"%.2f\" }} for model={{ $labels.model }} quant={{ $labels.quant }}."
+
+      - alert: LLMEntropySpikeBurst
+        expr: sum by (model, quant, experiment) (rate(llm_obs_anomalies_total{reason="entropy_spike"}[5m])) > 0.1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sustained entropy spike anomaly rate on {{ $labels.model }}"
+          description: "Entropy spike trigger firing at {{ $value | printf \"%.2f\" }}/s for experiment={{ $labels.experiment }}."
+
+      - alert: LLMProxyOverheadSLOBreach
+        expr: histogram_quantile(0.99, sum by (le) (rate(llm_obs_proxy_overhead_seconds_bucket[5m]))) > 0.0001
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Proxy hot-path p99 overhead exceeded 0.1 ms SLO"
+          description: "Proxy p99 token overhead reached {{ $value | printf \"%.6f\" }}s."
+
+      - alert: LLMTelemetryBackpressureDrops
+        expr: increase(llm_obs_telemetry_dropped_total[5m]) > 0 or increase(llm_obs_inspection_dropped_total[5m]) > 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Telemetry or inspection queue dropped events"
+          description: "Async observability pipeline experienced queue backpressure drops."

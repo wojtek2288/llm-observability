@@ -9,4 +9,5 @@ wheels/
 .mypy_cache/
 .ruff_cache/
 .worktrees/
+.obs-runtime/
 .env

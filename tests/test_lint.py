@@ -16,11 +16,20 @@ def _python_files() -> list[Path]:
 
 
 def _config_files() -> list[Path]:
-    candidates = [ROOT / "pyproject.toml", ROOT / ".gitignore", ROOT / "Makefile"]
+    candidates = [
+        ROOT / "pyproject.toml",
+        ROOT / ".gitignore",
+        ROOT / "Makefile",
+        ROOT / "Dockerfile",
+    ]
     workflows = ROOT / ".github" / "workflows"
     if workflows.exists():
         candidates.extend(sorted(workflows.glob("*.yml")))
         candidates.extend(sorted(workflows.glob("*.yaml")))
+    deploy = ROOT / "deploy"
+    if deploy.exists():
+        candidates.extend(sorted(deploy.rglob("*.yml")))
+        candidates.extend(sorted(deploy.rglob("*.yaml")))
     return [path for path in candidates if path.exists()]
 
 

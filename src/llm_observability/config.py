@@ -25,6 +25,15 @@ class TelemetrySettings(BaseModel):
     entropy_spike_threshold: float | None = None
 
 
+class ObservabilitySettings(BaseModel):
+    prometheus_enabled: bool = True
+    prometheus_tag_labels: tuple[str, ...] = ("quant", "experiment")
+    trace_store_enabled: bool = True
+    trace_store_max_streams: int = 200
+    trace_store_max_tokens_per_stream: int = 2048
+    trace_store_max_anomalies: int = 500
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="LLM_OBS_",
@@ -36,3 +45,4 @@ class Settings(BaseSettings):
     server: ServerSettings = Field(default_factory=ServerSettings)
     upstream: UpstreamSettings = Field(default_factory=UpstreamSettings)
     telemetry: TelemetrySettings = Field(default_factory=TelemetrySettings)
+    observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
