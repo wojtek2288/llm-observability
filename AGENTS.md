@@ -1,0 +1,13 @@
+# AGENTS.md
+
+## Pull Request Descriptions
+
+Every PR description must contain exactly two sections:
+
+- `## Description`: Explain the change in simple words and include concise inline code snippets of the most important changes.
+- `## Validation`: Include concrete proof of end-to-end validation (real API requests/responses with timings, performance metrics, images, or video) and describe in simple, non-technical words what each added or updated test actually verifies.
+
+## Repo Rules
+
+- Use `uv` and run `make check` before pushing.
+- Do not add comments to code or config files.

@@ -1,10 +1,37 @@
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="LLM_OBS_", env_file=".env", extra="ignore")
-
+class ServerSettings(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8000
-    upstream_url: str = "http://127.0.0.1:8080"
+    log_level: str = "info"
+
+
+class UpstreamSettings(BaseModel):
+    base_url: str = "http://127.0.0.1:8080"
     timeout_seconds: float = 120.0
+    connect_timeout_seconds: float = 10.0
+    max_connections: int = 100
+    max_keepalive_connections: int = 20
+    keepalive_expiry_seconds: float = 30.0
+    http2: bool = False
+
+
+class TelemetrySettings(BaseModel):
+    queue_maxsize: int = 8192
+    inspection_queue_maxsize: int = 1024
+    emit_structured_logs: bool = False
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="LLM_OBS_",
+        env_nested_delimiter="__",
+        env_file=".env",
+        extra="ignore",
+    )
+
+    server: ServerSettings = Field(default_factory=ServerSettings)
+    upstream: UpstreamSettings = Field(default_factory=UpstreamSettings)
+    telemetry: TelemetrySettings = Field(default_factory=TelemetrySettings)

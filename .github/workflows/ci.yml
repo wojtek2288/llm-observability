@@ -25,5 +25,11 @@ jobs:
       - name: Check linting
         run: uv run ruff check .
 
+      - name: Type check
+        run: uv run mypy src tests benchmarks
+
       - name: Run tests and no-comments check
         run: uv run pytest -v
+
+      - name: Benchmark hot path
+        run: uv run python benchmarks/bench_hotpath.py
