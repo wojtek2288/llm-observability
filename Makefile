@@ -47,7 +47,7 @@ wt-port:
 	python3 scripts/worktree.py port
 
 obs-up:
-	uv run python -m scripts.observability up$(if $(FULL), --full,)
+	uv run python -m scripts.observability up$(if $(FULL), --full,)$(if $(LANGFUSE_ONLY), --langfuse-only,)
 
 obs-down:
 	uv run python -m scripts.observability down$(if $(VOLUMES), --volumes,)$(if $(FULL), --full,)

@@ -22,6 +22,7 @@ class _StreamTrace:
     summary_values: dict[str, float] = field(default_factory=dict)
     completed: bool = False
     completed_at: float | None = None
+    request_input: Any = None
     tokens_truncated: bool = False
     tokens: list[dict[str, Any]] = field(default_factory=list)
     anomalies: list[dict[str, Any]] = field(default_factory=list)
@@ -101,6 +102,7 @@ class RecentTraceStore:
         trace.mean_proxy_overhead_ms = summary.mean_proxy_overhead_ms
         trace.summary_values = dict(summary.values)
         trace.tags = dict(summary.tags)
+        trace.request_input = summary.request_input
         trace.completed = True
         trace.completed_at = time.time()
 
@@ -153,6 +155,8 @@ class RecentTraceStore:
         if trace is None:
             return None
         payload = self._serialize_stream_header(trace)
+        if trace.request_input is not None:
+            payload["input"] = trace.request_input
         payload["text"] = "".join(item["token"] for item in trace.tokens)
         payload["tokens"] = list(trace.tokens)
         payload["anomalies"] = list(trace.anomalies)

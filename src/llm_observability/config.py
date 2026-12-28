@@ -34,6 +34,20 @@ class ObservabilitySettings(BaseModel):
     trace_store_max_anomalies: int = 500
 
 
+class LangfuseSettings(BaseModel):
+    enabled: bool = False
+    host: str = "http://127.0.0.1:3002"
+    public_key: str = ""
+    secret_key: str = ""
+    timeout_seconds: float = 5.0
+    queue_maxsize: int = 1024
+    max_pending_streams: int = 512
+    capture_input: bool = True
+    capture_output: bool = True
+    capture_token_telemetry: bool = True
+    max_tokens_per_trace: int = 512
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="LLM_OBS_",
@@ -46,3 +60,4 @@ class Settings(BaseSettings):
     upstream: UpstreamSettings = Field(default_factory=UpstreamSettings)
     telemetry: TelemetrySettings = Field(default_factory=TelemetrySettings)
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
+    langfuse: LangfuseSettings = Field(default_factory=LangfuseSettings)

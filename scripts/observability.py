@@ -9,6 +9,9 @@ from scripts.worktree import get_repo_root, resolve_current_port
 
 DEFAULT_PROMETHEUS_PORT = 9090
 DEFAULT_GRAFANA_PORT = 3001
+DEFAULT_LANGFUSE_PORT = 3002
+DEFAULT_LANGFUSE_ADMIN_EMAIL = "admin@llm-observability.local"
+DEFAULT_LANGFUSE_PUBLIC_KEY = "pk-lf-llm-observability"
 COMPOSE_RELATIVE_PATH = Path("deploy") / "observability" / "docker-compose.yml"
 RUNTIME_TARGETS_DIR_NAME = ".obs-runtime"
 
@@ -42,6 +45,7 @@ def _compose_env(repo_root: Path, targets_dir: Path | None = None) -> dict[str, 
         env["OBS_TARGETS_DIR"] = str(targets_dir.resolve())
     env.setdefault("PROMETHEUS_PORT", str(DEFAULT_PROMETHEUS_PORT))
     env.setdefault("GRAFANA_PORT", str(DEFAULT_GRAFANA_PORT))
+    env.setdefault("LANGFUSE_PORT", str(DEFAULT_LANGFUSE_PORT))
     return env
 
 
@@ -74,6 +78,7 @@ def _build_parser() -> argparse.ArgumentParser:
     up_parser.add_argument("--proxy-host", default="host.docker.internal")
     up_parser.add_argument("--proxy-port", type=int, default=None)
     up_parser.add_argument("--full", action="store_true")
+    up_parser.add_argument("--langfuse-only", action="store_true")
 
     down_parser = sub.add_parser("down")
     down_parser.add_argument("--volumes", action="store_true")
@@ -93,6 +98,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     repo_root = get_repo_root()
     prom_port = int(os.environ.get("PROMETHEUS_PORT", DEFAULT_PROMETHEUS_PORT))
     grafana_port = int(os.environ.get("GRAFANA_PORT", DEFAULT_GRAFANA_PORT))
+    langfuse_port = int(os.environ.get("LANGFUSE_PORT", DEFAULT_LANGFUSE_PORT))
+    langfuse_email = os.environ.get("LANGFUSE_ADMIN_EMAIL", DEFAULT_LANGFUSE_ADMIN_EMAIL)
+    langfuse_pk = os.environ.get("LANGFUSE_PUBLIC_KEY", DEFAULT_LANGFUSE_PUBLIC_KEY)
 
     if args.command == "write-targets":
         port = args.proxy_port if args.proxy_port is not None else resolve_current_port(repo_root)
@@ -115,13 +123,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         compose_args = ["up", "-d", "--wait"]
         if args.full:
             compose_args.append("--build")
+        if args.langfuse_only:
+            compose_args.extend(["langfuse-web", "langfuse-worker"])
+            if args.full:
+                compose_args.append("proxy")
         code = _run_compose(
             repo_root, compose_args, targets_dir=targets_dir, profile_full=args.full
         )
         if code == 0:
-            print(f"Prometheus: http://127.0.0.1:{prom_port}")
-            print(f"Grafana:    http://127.0.0.1:{grafana_port}")
-            print(f"Scrape:     {host}:{port}/metrics")
+            if not args.langfuse_only:
+                print(f"Prometheus: http://127.0.0.1:{prom_port}")
+                print(f"Grafana:    http://127.0.0.1:{grafana_port}")
+                print(f"Scrape:     {host}:{port}/metrics")
+            print(f"Langfuse:   http://127.0.0.1:{langfuse_port} (login: {langfuse_email})")
+            print(f"LangfusePK: {langfuse_pk}")
         return code
 
     if args.command == "down":
@@ -137,6 +152,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Traces:     http://127.0.0.1:{port}/api/v1/traces")
         print(f"Prometheus: http://127.0.0.1:{prom_port}")
         print(f"Grafana:    http://127.0.0.1:{grafana_port}")
+        print(f"Langfuse:   http://127.0.0.1:{langfuse_port} (login: {langfuse_email})")
         return code
 
     return 1

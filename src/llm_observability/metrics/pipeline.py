@@ -92,6 +92,9 @@ class StreamMetricSession:
             mean_proxy_overhead_ms=mean_proxy_overhead_ms,
             values=values,
             tags=dict(ctx.tags),
+            started_wall_ns=ctx.started_wall_ns,
+            request_input=ctx.request_input,
+            model_parameters=dict(ctx.model_parameters),
         )
 
 
