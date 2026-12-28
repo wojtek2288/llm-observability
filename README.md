@@ -42,8 +42,10 @@ curl -N http://127.0.0.1:8000/v1/chat/completions \
 | `LLM_OBS_UPSTREAM_URL` | `http://127.0.0.1:8080` |
 | `LLM_OBS_TIMEOUT_SECONDS` | `120.0` |
 
-## Tests
+## Lint, Format, and Tests
 
 ```bash
+uv run ruff format .
+uv run ruff check .
 uv run pytest
 ```
