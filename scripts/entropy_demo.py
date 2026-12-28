@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import json
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -93,9 +94,10 @@ async def run_examples(
 ) -> dict[str, Any]:
     async with httpx.AsyncClient(base_url=base_url, timeout=120.0) as client:
         resolved_model = model or await _detect_model(client)
+        run_tag = uuid.uuid4().hex[:8]
         results: list[dict[str, Any]] = []
         for idx, example in enumerate(examples):
-            request_id = f"demo-{example.experiment}-{idx + 1}"
+            request_id = f"demo-{example.experiment}-{run_tag}-{idx + 1}"
             body = {
                 "model": resolved_model,
                 "messages": [
