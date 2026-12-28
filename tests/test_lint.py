@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def _python_files() -> list[Path]:
     files: list[Path] = []
-    for directory in ("src", "tests"):
+    for directory in ("src", "tests", "benchmarks"):
         base = ROOT / directory
         if base.exists():
             files.extend(sorted(base.rglob("*.py")))
@@ -16,7 +16,7 @@ def _python_files() -> list[Path]:
 
 
 def _config_files() -> list[Path]:
-    candidates = [ROOT / "pyproject.toml", ROOT / ".gitignore"]
+    candidates = [ROOT / "pyproject.toml", ROOT / ".gitignore", ROOT / "Makefile"]
     workflows = ROOT / ".github" / "workflows"
     if workflows.exists():
         candidates.extend(sorted(workflows.glob("*.yml")))
@@ -59,6 +59,17 @@ def test_ruff_format() -> None:
 def test_ruff_lint() -> None:
     result = subprocess.run(
         [sys.executable, "-m", "ruff", "check", "."],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_mypy_strict() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "mypy", "src", "tests", "benchmarks"],
         cwd=ROOT,
         capture_output=True,
         text=True,
