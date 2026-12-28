@@ -1,0 +1,28 @@
+name: Branch Name
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - edited
+  push:
+    branches-ignore:
+      - main
+
+jobs:
+  check-branch-name:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate branch name
+        env:
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+        run: |
+          PATTERN='^(feature|fix|chore)/[a-z0-9]+(-[a-z0-9]+)*$'
+          if [[ ! "$BRANCH_NAME" =~ $PATTERN ]]; then
+            echo "Invalid branch name: '$BRANCH_NAME'"
+            echo "Branch names must match: feature/<kebab-case>, fix/<kebab-case>, or chore/<kebab-case>"
+            exit 1
+          fi
+          echo "Valid branch name: '$BRANCH_NAME'"

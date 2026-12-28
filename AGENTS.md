@@ -11,3 +11,4 @@ Every PR description must contain exactly two sections:
 
 - Use `uv` and run `make check` before pushing.
 - Do not add comments to code or config files.
+- Branch names must follow `feature/<kebab-case>`, `fix/<kebab-case>`, or `chore/<kebab-case>`.
