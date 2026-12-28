@@ -9,9 +9,10 @@ from llm_observability.config import Settings, UpstreamSettings
 from llm_observability.proxy import ProxyRuntime, create_app
 from llm_observability.telemetry.sinks import InMemorySink
 
+WARMUP_STREAMS = 1
 STREAMS = 10
 TOKENS_PER_STREAM = 500
-TARGET_P99_MS = 2.0
+TARGET_P99_MS = 0.1
 
 
 def _build_chunks(count: int) -> tuple[bytes, ...]:
@@ -65,6 +66,17 @@ def _percentile(sorted_values: list[float], pct: float) -> float:
     return sorted_values[index]
 
 
+async def _run_stream(client: httpx.AsyncClient, body: bytes) -> None:
+    async with client.stream(
+        "POST",
+        "/v1/chat/completions",
+        content=body,
+        headers={"content-type": "application/json"},
+    ) as resp:
+        async for _ in resp.aiter_bytes():
+            pass
+
+
 async def run_benchmark() -> None:
     chunks = _build_chunks(TOKENS_PER_STREAM)
 
@@ -92,7 +104,6 @@ async def run_benchmark() -> None:
         }
     )
 
-    started = time.perf_counter()
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(
@@ -100,18 +111,18 @@ async def run_benchmark() -> None:
             base_url="http://bench",
         ) as client,
     ):
-        for _ in range(STREAMS):
-            async with client.stream(
-                "POST",
-                "/v1/chat/completions",
-                content=body,
-                headers={"content-type": "application/json"},
-            ) as resp:
-                async for _ in resp.aiter_bytes():
-                    pass
         runtime: ProxyRuntime = app.state.runtime
+        for _ in range(WARMUP_STREAMS):
+            await _run_stream(client, body)
         await runtime.dispatcher.flush()
-    elapsed = time.perf_counter() - started
+        sink.token_metrics.clear()
+        sink.summaries.clear()
+
+        started = time.perf_counter()
+        for _ in range(STREAMS):
+            await _run_stream(client, body)
+        await runtime.dispatcher.flush()
+        elapsed = time.perf_counter() - started
 
     overheads_ms = sorted(m.proxy_overhead_ns / 1_000_000.0 for m in sink.token_metrics)
     total_tokens = len(overheads_ms)

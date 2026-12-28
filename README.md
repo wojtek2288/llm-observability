@@ -9,7 +9,7 @@ Async telemetry proxy and white-box interpretability toolkit for OpenAI-compatib
 - `src/llm_observability/metrics/`: Composable per-stream `TokenMetric` protocol, `MetricPipeline`, and built-in `LatencyMetric` (TTFT, TPOT, proxy overhead).
 - `src/llm_observability/telemetry/`: Non-blocking bounded `AsyncTelemetryDispatcher` and `TelemetrySink` implementations (`NoopSink`, `InMemorySink`, `StructuredLogSink`).
 - `src/llm_observability/inspector/`: Cold-path `AnomalyTrigger` and non-blocking `InspectionQueue` seam for deep white-box inspection workers.
-- `benchmarks/bench_hotpath.py`: Hot-path micro-benchmark validating `< 2 ms / token` proxy overhead.
+- `benchmarks/bench_hotpath.py`: Hot-path micro-benchmark validating `< 0.1 ms / token` p99 proxy overhead.
 
 ## Quickstart
 
