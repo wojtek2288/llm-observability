@@ -22,6 +22,7 @@ from llm_observability.metrics.pipeline import MetricPipeline
 from llm_observability.proxy.sse import SSEDecoder, extract_token_events
 from llm_observability.proxy.upstream import UpstreamClient
 from llm_observability.telemetry.dispatcher import AsyncTelemetryDispatcher
+from llm_observability.telemetry.langfuse import LangfuseSink
 from llm_observability.telemetry.prometheus import PrometheusSink
 from llm_observability.telemetry.protocol import TelemetrySink
 from llm_observability.telemetry.sinks import StructuredLogSink
@@ -46,6 +47,19 @@ HOP_BY_HOP_HEADERS = frozenset(
 
 TAG_HEADER_PREFIX = "x-llm-obs-tag-"
 
+MODEL_PARAMETER_KEYS = (
+    "temperature",
+    "top_p",
+    "max_tokens",
+    "max_completion_tokens",
+    "logprobs",
+    "top_logprobs",
+    "seed",
+    "frequency_penalty",
+    "presence_penalty",
+    "stop",
+)
+
 
 @dataclass(slots=True)
 class ProxyRuntime:
@@ -57,6 +71,7 @@ class ProxyRuntime:
     inspection_queue: InspectionQueue
     prometheus_sink: PrometheusSink | None = None
     trace_store: RecentTraceStore | None = None
+    langfuse_sink: LangfuseSink | None = None
 
 
 def _filter_headers(headers: httpx.Headers | dict[str, str]) -> dict[str, str]:
@@ -74,6 +89,23 @@ def _extract_tags(headers: dict[str, str]) -> dict[str, str]:
     return tags
 
 
+def _extract_request_input(parsed_body: dict[str, Any], upstream_path: str) -> Any:
+    if upstream_path == "/v1/chat/completions":
+        return parsed_body.get("messages")
+    if upstream_path == "/v1/completions":
+        return parsed_body.get("prompt")
+    return parsed_body.get("messages") or parsed_body.get("prompt")
+
+
+def _extract_model_parameters(parsed_body: dict[str, Any]) -> dict[str, Any]:
+    params: dict[str, Any] = {}
+    for key in MODEL_PARAMETER_KEYS:
+        value = parsed_body.get(key)
+        if value is not None:
+            params[key] = value
+    return params
+
+
 def create_app(
     settings: Settings | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -83,11 +115,13 @@ def create_app(
     inspection_queue: InspectionQueue | None = None,
     prometheus_sink: PrometheusSink | None = None,
     trace_store: RecentTraceStore | None = None,
+    langfuse_sink: LangfuseSink | None = None,
 ) -> FastAPI:
     cfg = settings or Settings()
     pipeline = metrics if metrics is not None else MetricPipeline.default()
     resolved_prom: PrometheusSink | None
     resolved_trace_store: RecentTraceStore | None
+    resolved_langfuse: LangfuseSink | None
     sink_list: list[TelemetrySink]
     if sinks is not None:
         sink_list = list(sinks)
@@ -103,6 +137,11 @@ def create_app(
             )
         elif resolved_trace_store not in sink_list:
             sink_list.append(resolved_trace_store)
+        resolved_langfuse = langfuse_sink
+        if resolved_langfuse is None:
+            resolved_langfuse = next((s for s in sink_list if isinstance(s, LangfuseSink)), None)
+        elif resolved_langfuse not in sink_list:
+            sink_list.append(resolved_langfuse)
     else:
         sink_list = []
         if cfg.telemetry.emit_structured_logs:
@@ -121,6 +160,11 @@ def create_app(
             )
         if resolved_trace_store is not None:
             sink_list.append(resolved_trace_store)
+        resolved_langfuse = langfuse_sink
+        if resolved_langfuse is None and cfg.langfuse.enabled:
+            resolved_langfuse = LangfuseSink(cfg.langfuse)
+        if resolved_langfuse is not None:
+            sink_list.append(resolved_langfuse)
     resolved_sinks = tuple(sink_list)
     resolved_triggers: tuple[AnomalyTrigger, ...]
     if triggers is not None:
@@ -152,6 +196,7 @@ def create_app(
             inspection_queue=resolved_inspection_queue,
             prometheus_sink=resolved_prom,
             trace_store=resolved_trace_store,
+            langfuse_sink=resolved_langfuse,
         )
         try:
             yield
@@ -164,12 +209,20 @@ def create_app(
     @app.get("/health")
     async def health(request: Request) -> JSONResponse:
         runtime: ProxyRuntime = request.app.state.runtime
-        telemetry_info = {
+        telemetry_info: dict[str, Any] = {
             "queue_size": runtime.dispatcher.qsize(),
             "dropped": runtime.dispatcher.dropped_count,
             "inspection_queue_size": runtime.inspection_queue.qsize(),
             "inspection_dropped": runtime.inspection_queue.dropped_count,
         }
+        if runtime.langfuse_sink is not None:
+            telemetry_info["langfuse"] = {
+                "enabled": True,
+                "sent": runtime.langfuse_sink.sent_count,
+                "dropped": runtime.langfuse_sink.dropped_count,
+                "errors": runtime.langfuse_sink.error_count,
+                "pending": runtime.langfuse_sink.pending_count,
+            }
         try:
             upstream_resp = await runtime.upstream.health()
             payload: Any
@@ -300,6 +353,7 @@ def create_app(
             )
 
         started_ns = time.perf_counter_ns()
+        started_wall_ns = time.time_ns()
         try:
             upstream_resp = await runtime.upstream.open_stream(
                 upstream_path,
@@ -315,6 +369,9 @@ def create_app(
             endpoint=upstream_path,
             started_ns=started_ns,
             tags=_extract_tags(raw_headers),
+            started_wall_ns=started_wall_ns,
+            request_input=_extract_request_input(parsed_body, upstream_path),
+            model_parameters=_extract_model_parameters(parsed_body),
         )
         session = runtime.metrics.start_stream(context)
         decoder = SSEDecoder()

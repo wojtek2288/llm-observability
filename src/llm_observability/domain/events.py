@@ -39,6 +39,9 @@ class StreamContext:
     token_count: int = 0
     total_proxy_overhead_ns: int = 0
     tags: dict[str, str] = field(default_factory=dict)
+    started_wall_ns: int = 0
+    request_input: Any = None
+    model_parameters: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True, frozen=True)
@@ -65,6 +68,9 @@ class StreamSummary:
     mean_proxy_overhead_ms: float
     values: dict[str, float]
     tags: dict[str, str]
+    started_wall_ns: int = 0
+    request_input: Any = None
+    model_parameters: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True, frozen=True)

@@ -22,7 +22,7 @@ Standard LLM observability only tracks request latency and token counts. **`llm-
 - **Sub-0.1 ms Zero-Blocking Streaming Proxy**: Incremental byte-level SSE parser (`orjson`) yields upstream chunks immediately before updating per-stream metrics — benchmarked at **40,468 tok/s** with **0.0262 ms p99 overhead**, enforced by an automated `pytest` performance gate.
 - **White-Box Token Uncertainty Telemetry**: Computes online top-k Shannon entropy ($H = -\sum p_i \log p_i$ in nats), chosen-token surprisal ($-\log p$), top-k probability mass, and stream perplexity alongside TTFT/TPOT in a composable `TokenMetric` pipeline.
 - **Selective Anomaly Routing (`EntropySpikeTrigger`)**: Flags high-uncertainty tokens in real time and pushes structured `AnomalyEvent` payloads into a bounded, non-blocking `InspectionQueue` so expensive deep interpretability runs only on uncertain generations.
-- **Production MLOps Stack-as-Code**: Cardinality-bounded `PrometheusSink` (`/metrics` with allowlisted `quant` and `experiment` labels), 6 Prometheus SLO alerting rules, a 14-panel provisioned Grafana dashboard, a bounded per-token Trace Inspector API (`/api/v1/traces/{request_id}`), and a non-root multi-stage `Dockerfile`.
+- **Production MLOps Stack-as-Code**: Cardinality-bounded `PrometheusSink` (`/metrics` with allowlisted `quant` and `experiment` labels), 6 Prometheus SLO alerting rules, a 14-panel provisioned Grafana dashboard, a self-hosted **Langfuse v4** per-prompt inspector (OTLP generation spans + numeric entropy/latency/anomaly scores), a bounded per-token Trace Inspector API (`/api/v1/traces/{request_id}`), and a non-root multi-stage `Dockerfile`.
 
 ---
 
@@ -131,17 +131,24 @@ make obs-demo
 
 Open the live endpoints:
 
+- **Langfuse Per-Prompt UI**: `http://127.0.0.1:3002` (pre-seeded login `admin@llm-observability.local` / `admin1234`, API keys `pk-lf-llm-observability` / `sk-lf-llm-observability`; override with `LANGFUSE_PORT`)
 - **Grafana Dashboard**: `http://127.0.0.1:3001` (defaults to port `3001` to avoid colliding with Open WebUI on `3000`; override with `GRAFANA_PORT`)
 - **Prometheus & Alert Rules**: `http://127.0.0.1:9090` (override with `PROMETHEUS_PORT`)
 - **Prometheus Scrape Endpoint**: `http://127.0.0.1:8000/metrics`
 - **Per-Token Trace Inspector**: `http://127.0.0.1:8000/api/v1/traces`
 - **Recent Entropy Spike Anomalies**: `http://127.0.0.1:8000/api/v1/anomalies`
 
-To run the entire stack in Docker (containerized proxy + Prometheus + Grafana):
+To run the entire stack in Docker (containerized proxy pre-wired to Langfuse + Prometheus + Grafana):
 
 ```bash
 make obs-up FULL=1
-make obs-down
+make obs-down FULL=1
+```
+
+To run only Langfuse (+ proxy) without Prometheus/Grafana:
+
+```bash
+make obs-up FULL=1 LANGFUSE_ONLY=1
 ```
 
 ### 2. Send a Tagged Streaming Request
@@ -197,6 +204,14 @@ Nested environment variables use the `LLM_OBS_` prefix and `__` delimiter (loade
 | `LLM_OBS_OBSERVABILITY__TRACE_STORE_MAX_STREAMS` | `200` | Max recent streams retained in ring buffer |
 | `LLM_OBS_OBSERVABILITY__TRACE_STORE_MAX_TOKENS_PER_STREAM` | `2048` | Max tokens stored per stream trace |
 | `LLM_OBS_OBSERVABILITY__TRACE_STORE_MAX_ANOMALIES` | `500` | Max recent anomalies retained |
+| `LLM_OBS_LANGFUSE__ENABLED` | `false` | Export per-prompt OTLP generations + numeric scores to Langfuse |
+| `LLM_OBS_LANGFUSE__HOST` | `http://127.0.0.1:3002` | Langfuse base URL (`http://langfuse-web:3000` in Docker) |
+| `LLM_OBS_LANGFUSE__PUBLIC_KEY` | `""` | Langfuse project public key (`pk-lf-...`) |
+| `LLM_OBS_LANGFUSE__SECRET_KEY` | `""` | Langfuse project secret key (`sk-lf-...`) |
+| `LLM_OBS_LANGFUSE__CAPTURE_INPUT` | `true` | Include prompt messages/text in Langfuse traces |
+| `LLM_OBS_LANGFUSE__CAPTURE_OUTPUT` | `true` | Include generated completion text in Langfuse traces |
+| `LLM_OBS_LANGFUSE__CAPTURE_TOKEN_TELEMETRY` | `true` | Attach per-token entropy/surprisal/mass array in observation metadata |
+| `LLM_OBS_LANGFUSE__MAX_TOKENS_PER_TRACE` | `512` | Max per-token telemetry entries attached per Langfuse trace |
 
 ---
 
