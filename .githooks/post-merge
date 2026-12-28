@@ -1,0 +1,4 @@
+#!/bin/sh
+if [ -f scripts/worktree.py ]; then
+  python3 scripts/worktree.py clean --auto --no-fetch --quiet || true
+fi

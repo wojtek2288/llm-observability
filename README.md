@@ -62,3 +62,26 @@ Nested environment variables use the `LLM_OBS_` prefix and `__` delimiter:
 make format
 make check
 ```
+
+## Parallel Worktrees
+
+Each linked worktree bootstraps in under a second with an isolated `.venv` (via offline-first `uv sync` hardlinks), copied `.mypy_cache`/`.ruff_cache` (no SQLite lock contention), inherited `.env` settings, and a deterministic collision-free `LLM_OBS_SERVER__PORT` (`8100`–`8999`):
+
+```bash
+make wt-new BRANCH=feature/my-change
+make wt-list
+make wt-port
+make wt-rm TARGET=feature/my-change DELETE_BRANCH=1
+make wt-clean
+make wt-prune
+```
+
+Inside an existing worktree, bootstrap it with:
+
+```bash
+make wt-setup
+```
+
+`make wt-setup` also enables `.githooks/post-merge` and `fetch.prune`, and automatically removes clean linked worktrees whose branches are merged or gone on `origin` without touching active or dirty worktrees. Run `make wt-clean DRY_RUN=1` to preview cleanup candidates.
+
+Set `LLM_OBS_WORKTREE_DIR` to customize where `make wt-new` creates worktrees (defaults to `../.worktrees/llm-observability/<branch>`).
