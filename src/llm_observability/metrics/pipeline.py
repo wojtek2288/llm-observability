@@ -16,7 +16,7 @@ NS_PER_MS = 1_000_000.0
 
 
 class StreamMetricSession:
-    __slots__ = ("_context", "_entries")
+    __slots__ = ("_context", "_entries", "_tags")
 
     def __init__(
         self,
@@ -24,6 +24,7 @@ class StreamMetricSession:
         metrics: tuple[TokenMetric, ...],
     ) -> None:
         self._context = context
+        self._tags = dict(context.tags)
         self._entries: tuple[tuple[TokenMetric, Any], ...] = tuple(
             (metric, metric.create_state()) for metric in metrics
         )
@@ -53,6 +54,7 @@ class StreamMetricSession:
             timestamp_ns=event.timestamp_ns,
             proxy_overhead_ns=overhead_ns,
             values=values,
+            tags=self._tags,
         )
 
     def finalize(self, finished_ns: int | None = None) -> StreamSummary:

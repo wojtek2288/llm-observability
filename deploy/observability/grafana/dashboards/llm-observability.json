@@ -1,0 +1,612 @@
+{
+  "uid": "llm-observability-overview",
+  "title": "LLM Observability & Token Entropy",
+  "description": "Production MLOps observability for local LLM token uncertainty, entropy spikes, latency, and proxy hot-path SLOs",
+  "tags": ["llm", "mlops", "entropy", "observability"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "editable": true,
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "model",
+        "label": "Model",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "llm-obs-prometheus"
+        },
+        "query": "label_values(llm_obs_tokens_total, model)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "quant",
+        "label": "Quant",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "llm-obs-prometheus"
+        },
+        "query": "label_values(llm_obs_tokens_total{model=~\"$model\"}, quant)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "experiment",
+        "label": "Experiment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "llm-obs-prometheus"
+        },
+        "query": "label_values(llm_obs_tokens_total{model=~\"$model\", quant=~\"$quant\"}, experiment)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Proxy Target",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(up{job=\"llm-observability-proxy\"})",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "DOWN", "color": "red" },
+                "1": { "text": "UP", "color": "green" }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Completed Streams",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(llm_obs_streams_total{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Observed Tokens",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(llm_obs_tokens_total{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Mean Token Entropy",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(llm_obs_token_entropy_nats_sum{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}) / clamp_min(sum(llm_obs_token_entropy_nats_count{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}), 1)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.5 },
+              { "color": "red", "value": 1.2 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Mean Stream Perplexity",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(llm_obs_stream_perplexity_sum{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}) / clamp_min(sum(llm_obs_stream_perplexity_count{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}), 1)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 2.0 },
+              { "color": "red", "value": 5.0 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Entropy Spikes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(llm_obs_anomalies_total{reason=\"entropy_spike\", model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Token Entropy Quantiles (nats)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(llm_obs_token_entropy_nats_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])))",
+          "legendFormat": "p50 entropy"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.90, sum by (le) (rate(llm_obs_token_entropy_nats_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])))",
+          "legendFormat": "p90 entropy"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(llm_obs_token_entropy_nats_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])))",
+          "legendFormat": "p95 entropy"
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(llm_obs_token_entropy_nats_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])))",
+          "legendFormat": "p99 entropy"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 12,
+            "showPoints": "auto"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "heatmap",
+      "title": "Token Entropy Distribution Heatmap (nats)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (le) (increase(llm_obs_token_entropy_nats_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[1m]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}"
+        }
+      ],
+      "options": {
+        "calculate": false,
+        "yAxis": { "unit": "none" },
+        "color": { "scheme": "Spectral", "reverse": true }
+      }
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "Mean Token Entropy by Experiment & Quant (nats)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (experiment, quant) (llm_obs_token_entropy_nats_sum{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}) / sum by (experiment, quant) (llm_obs_token_entropy_nats_count{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"})",
+          "legendFormat": "{{experiment}} ({{quant}})",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "max": 2.0,
+          "decimals": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.4 },
+              { "color": "orange", "value": 0.8 },
+              { "color": "red", "value": 1.2 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Latest Stream Peak Entropy by Experiment (nats)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (experiment, quant) (llm_obs_last_stream_max_entropy_nats{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"})",
+          "legendFormat": "{{experiment}} ({{quant}})",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "max": 2.5,
+          "decimals": 3,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.7 },
+              { "color": "orange", "value": 1.0 },
+              { "color": "red", "value": 1.5 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Surprisal Quantiles (nats) & Top-K Probability Mass",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(llm_obs_token_surprisal_nats_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])))",
+          "legendFormat": "p50 surprisal (nats)"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(llm_obs_token_surprisal_nats_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])))",
+          "legendFormat": "p95 surprisal (nats)"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(llm_obs_token_top_k_mass_ratio_sum{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])) / clamp_min(sum(rate(llm_obs_token_top_k_mass_ratio_count{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])), 0.0001)",
+          "legendFormat": "mean top-k mass (0..1)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Entropy Spike Anomalies by Experiment",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (experiment, quant) (llm_obs_anomalies_total{reason=\"entropy_spike\", model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"})",
+          "legendFormat": "spikes {{experiment}} ({{quant}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 65
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Generation Latency (TTFT & TPOT)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 28 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(llm_obs_stream_ttft_seconds_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[5m])))",
+          "legendFormat": "TTFT p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(llm_obs_stream_ttft_seconds_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[5m])))",
+          "legendFormat": "TTFT p95"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(llm_obs_token_tpot_seconds_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])))",
+          "legendFormat": "TPOT p50"
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(llm_obs_token_tpot_seconds_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m])))",
+          "legendFormat": "TPOT p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Proxy Hot-Path Overhead (ms) vs 0.1 ms SLO & Drops",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "llm-obs-prometheus"
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 28 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(llm_obs_proxy_overhead_seconds_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m]))) * 1000",
+          "legendFormat": "proxy p50 overhead (ms)"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(llm_obs_proxy_overhead_seconds_bucket{model=~\"$model\", quant=~\"$quant\", experiment=~\"$experiment\"}[2m]))) * 1000",
+          "legendFormat": "proxy p99 overhead (ms)"
+        },
+        {
+          "refId": "C",
+          "expr": "llm_obs_telemetry_dropped_total",
+          "legendFormat": "telemetry dropped"
+        },
+        {
+          "refId": "D",
+          "expr": "llm_obs_inspection_dropped_total",
+          "legendFormat": "inspection dropped"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.1 }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "thresholdsStyle": { "mode": "dashed" }
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

@@ -2,12 +2,12 @@ import asyncio
 import logging
 from collections.abc import Iterable
 
-from llm_observability.domain.events import StreamSummary, TokenMetrics
-from llm_observability.telemetry.protocol import TelemetrySink
+from llm_observability.domain.events import AnomalyEvent, StreamSummary, TokenMetrics
+from llm_observability.telemetry.protocol import AnomalySink, TelemetrySink
 
 logger = logging.getLogger("llm_observability.dispatcher")
 
-type TelemetryItem = TokenMetrics | StreamSummary | None
+type TelemetryItem = TokenMetrics | StreamSummary | AnomalyEvent | None
 
 
 class AsyncTelemetryDispatcher:
@@ -17,6 +17,9 @@ class AsyncTelemetryDispatcher:
         maxsize: int = 8192,
     ) -> None:
         self._sinks: tuple[TelemetrySink, ...] = tuple(sinks)
+        self._anomaly_sinks: tuple[AnomalySink, ...] = tuple(
+            sink for sink in self._sinks if isinstance(sink, AnomalySink)
+        )
         self._queue: asyncio.Queue[TelemetryItem] = asyncio.Queue(maxsize=maxsize)
         self._task: asyncio.Task[None] | None = None
         self._dropped_count = 0
@@ -46,7 +49,12 @@ class AsyncTelemetryDispatcher:
             return True
         return self._enqueue(summary)
 
-    def _enqueue(self, item: TokenMetrics | StreamSummary) -> bool:
+    def enqueue_anomaly(self, event: AnomalyEvent) -> bool:
+        if not self._anomaly_sinks:
+            return True
+        return self._enqueue(event)
+
+    def _enqueue(self, item: TokenMetrics | StreamSummary | AnomalyEvent) -> bool:
         try:
             self._queue.put_nowait(item)
             return True
@@ -84,7 +92,7 @@ class AsyncTelemetryDispatcher:
                                 "Error emitting token metrics to %s",
                                 type(sink).__name__,
                             )
-                else:
+                elif isinstance(item, StreamSummary):
                     for sink in self._sinks:
                         try:
                             await sink.emit_summary(item)
@@ -92,6 +100,15 @@ class AsyncTelemetryDispatcher:
                             logger.exception(
                                 "Error emitting stream summary to %s",
                                 type(sink).__name__,
+                            )
+                else:
+                    for anomaly_sink in self._anomaly_sinks:
+                        try:
+                            await anomaly_sink.emit_anomaly(item)
+                        except Exception:
+                            logger.exception(
+                                "Error emitting anomaly event to %s",
+                                type(anomaly_sink).__name__,
                             )
             finally:
                 self._queue.task_done()

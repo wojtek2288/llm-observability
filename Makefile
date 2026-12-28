@@ -1,4 +1,4 @@
-.PHONY: run format lint typecheck test bench check wt-setup wt-new wt-list wt-rm wt-clean wt-prune wt-port
+.PHONY: run format lint typecheck test bench check wt-setup wt-new wt-list wt-rm wt-clean wt-prune wt-port obs-up obs-down obs-status obs-demo
 
 run:
 	uv run llm-observability
@@ -45,3 +45,15 @@ wt-prune:
 
 wt-port:
 	python3 scripts/worktree.py port
+
+obs-up:
+	uv run python -m scripts.observability up$(if $(FULL), --full,)
+
+obs-down:
+	uv run python -m scripts.observability down$(if $(VOLUMES), --volumes,)$(if $(FULL), --full,)
+
+obs-status:
+	uv run python -m scripts.observability status
+
+obs-demo:
+	uv run python -m scripts.entropy_demo$(if $(OUTPUT), --output-json $(OUTPUT),)

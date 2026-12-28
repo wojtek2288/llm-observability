@@ -50,6 +50,7 @@ class TokenMetrics:
     timestamp_ns: int
     proxy_overhead_ns: int
     values: dict[str, float]
+    tags: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True, frozen=True)

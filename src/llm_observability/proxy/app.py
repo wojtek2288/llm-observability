@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 import orjson
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from llm_observability.config import Settings
@@ -22,8 +22,10 @@ from llm_observability.metrics.pipeline import MetricPipeline
 from llm_observability.proxy.sse import SSEDecoder, extract_token_events
 from llm_observability.proxy.upstream import UpstreamClient
 from llm_observability.telemetry.dispatcher import AsyncTelemetryDispatcher
+from llm_observability.telemetry.prometheus import PrometheusSink
 from llm_observability.telemetry.protocol import TelemetrySink
 from llm_observability.telemetry.sinks import StructuredLogSink
+from llm_observability.telemetry.trace_store import RecentTraceStore
 
 HOP_BY_HOP_HEADERS = frozenset(
     {
@@ -53,6 +55,8 @@ class ProxyRuntime:
     dispatcher: AsyncTelemetryDispatcher
     triggers: tuple[AnomalyTrigger, ...]
     inspection_queue: InspectionQueue
+    prometheus_sink: PrometheusSink | None = None
+    trace_store: RecentTraceStore | None = None
 
 
 def _filter_headers(headers: httpx.Headers | dict[str, str]) -> dict[str, str]:
@@ -77,16 +81,47 @@ def create_app(
     sinks: Iterable[TelemetrySink] | None = None,
     triggers: Iterable[AnomalyTrigger] | None = None,
     inspection_queue: InspectionQueue | None = None,
+    prometheus_sink: PrometheusSink | None = None,
+    trace_store: RecentTraceStore | None = None,
 ) -> FastAPI:
     cfg = settings or Settings()
     pipeline = metrics if metrics is not None else MetricPipeline.default()
-    resolved_sinks: tuple[TelemetrySink, ...]
+    resolved_prom: PrometheusSink | None
+    resolved_trace_store: RecentTraceStore | None
+    sink_list: list[TelemetrySink]
     if sinks is not None:
-        resolved_sinks = tuple(sinks)
-    elif cfg.telemetry.emit_structured_logs:
-        resolved_sinks = (StructuredLogSink(),)
+        sink_list = list(sinks)
+        resolved_prom = prometheus_sink
+        if resolved_prom is None:
+            resolved_prom = next((s for s in sink_list if isinstance(s, PrometheusSink)), None)
+        elif resolved_prom not in sink_list:
+            sink_list.append(resolved_prom)
+        resolved_trace_store = trace_store
+        if resolved_trace_store is None:
+            resolved_trace_store = next(
+                (s for s in sink_list if isinstance(s, RecentTraceStore)), None
+            )
+        elif resolved_trace_store not in sink_list:
+            sink_list.append(resolved_trace_store)
     else:
-        resolved_sinks = ()
+        sink_list = []
+        if cfg.telemetry.emit_structured_logs:
+            sink_list.append(StructuredLogSink())
+        resolved_prom = prometheus_sink
+        if resolved_prom is None and cfg.observability.prometheus_enabled:
+            resolved_prom = PrometheusSink(tag_labels=cfg.observability.prometheus_tag_labels)
+        if resolved_prom is not None:
+            sink_list.append(resolved_prom)
+        resolved_trace_store = trace_store
+        if resolved_trace_store is None and cfg.observability.trace_store_enabled:
+            resolved_trace_store = RecentTraceStore(
+                max_streams=cfg.observability.trace_store_max_streams,
+                max_tokens_per_stream=cfg.observability.trace_store_max_tokens_per_stream,
+                max_anomalies=cfg.observability.trace_store_max_anomalies,
+            )
+        if resolved_trace_store is not None:
+            sink_list.append(resolved_trace_store)
+    resolved_sinks = tuple(sink_list)
     resolved_triggers: tuple[AnomalyTrigger, ...]
     if triggers is not None:
         resolved_triggers = tuple(triggers)
@@ -115,6 +150,8 @@ def create_app(
             dispatcher=dispatcher,
             triggers=resolved_triggers,
             inspection_queue=resolved_inspection_queue,
+            prometheus_sink=resolved_prom,
+            trace_store=resolved_trace_store,
         )
         try:
             yield
@@ -161,6 +198,59 @@ def create_app(
                     "telemetry": telemetry_info,
                 },
             )
+
+    @app.get("/metrics")
+    async def prometheus_metrics(request: Request) -> Response:
+        runtime: ProxyRuntime = request.app.state.runtime
+        if runtime.prometheus_sink is None:
+            raise HTTPException(status_code=404, detail="Prometheus metrics are disabled")
+        runtime.prometheus_sink.update_runtime_stats(
+            telemetry_queue_size=runtime.dispatcher.qsize(),
+            telemetry_dropped=runtime.dispatcher.dropped_count,
+            inspection_queue_size=runtime.inspection_queue.qsize(),
+            inspection_dropped=runtime.inspection_queue.dropped_count,
+        )
+        payload, content_type = runtime.prometheus_sink.render()
+        return Response(content=payload, media_type=content_type)
+
+    @app.get("/api/v1/traces")
+    async def list_traces(
+        request: Request,
+        limit: int = Query(default=50, ge=1, le=500),
+        model: str | None = None,
+        experiment: str | None = None,
+    ) -> JSONResponse:
+        runtime: ProxyRuntime = request.app.state.runtime
+        if runtime.trace_store is None:
+            raise HTTPException(status_code=404, detail="Trace store is disabled")
+        streams = runtime.trace_store.list_streams(
+            limit=limit,
+            model=model,
+            experiment=experiment,
+        )
+        return JSONResponse(content={"streams": streams, "count": len(streams)})
+
+    @app.get("/api/v1/traces/{request_id}")
+    async def get_trace(request: Request, request_id: str) -> JSONResponse:
+        runtime: ProxyRuntime = request.app.state.runtime
+        if runtime.trace_store is None:
+            raise HTTPException(status_code=404, detail="Trace store is disabled")
+        stream = runtime.trace_store.get_stream(request_id)
+        if stream is None:
+            raise HTTPException(status_code=404, detail="Trace not found")
+        return JSONResponse(content=stream)
+
+    @app.get("/api/v1/anomalies")
+    async def list_anomalies(
+        request: Request,
+        limit: int = Query(default=100, ge=1, le=500),
+        request_id: str | None = None,
+    ) -> JSONResponse:
+        runtime: ProxyRuntime = request.app.state.runtime
+        if runtime.trace_store is None:
+            raise HTTPException(status_code=404, detail="Trace store is disabled")
+        anomalies = runtime.trace_store.list_anomalies(limit=limit, request_id=request_id)
+        return JSONResponse(content={"anomalies": anomalies, "count": len(anomalies)})
 
     @app.get("/v1/models")
     async def list_models(request: Request) -> Response:
@@ -250,6 +340,7 @@ def create_app(
                         anomaly = trigger.evaluate(token_metrics, context)
                         if anomaly is not None:
                             runtime.inspection_queue.enqueue_nowait(anomaly)
+                            runtime.dispatcher.enqueue_anomaly(anomaly)
 
         async def iter_stream() -> AsyncIterator[bytes]:
             try:
