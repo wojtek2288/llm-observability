@@ -22,6 +22,7 @@ class TelemetrySettings(BaseModel):
     queue_maxsize: int = 8192
     inspection_queue_maxsize: int = 1024
     emit_structured_logs: bool = False
+    entropy_spike_threshold: float | None = None
 
 
 class Settings(BaseSettings):

@@ -17,6 +17,7 @@ from llm_observability.inspector.queue import (
     InMemoryInspectionQueue,
     InspectionQueue,
 )
+from llm_observability.inspector.triggers import EntropySpikeTrigger
 from llm_observability.metrics.pipeline import MetricPipeline
 from llm_observability.proxy.sse import SSEDecoder, extract_token_events
 from llm_observability.proxy.upstream import UpstreamClient
@@ -74,7 +75,7 @@ def create_app(
     transport: httpx.AsyncBaseTransport | None = None,
     metrics: MetricPipeline | None = None,
     sinks: Iterable[TelemetrySink] | None = None,
-    triggers: Iterable[AnomalyTrigger] = (),
+    triggers: Iterable[AnomalyTrigger] | None = None,
     inspection_queue: InspectionQueue | None = None,
 ) -> FastAPI:
     cfg = settings or Settings()
@@ -86,7 +87,13 @@ def create_app(
         resolved_sinks = (StructuredLogSink(),)
     else:
         resolved_sinks = ()
-    resolved_triggers = tuple(triggers)
+    resolved_triggers: tuple[AnomalyTrigger, ...]
+    if triggers is not None:
+        resolved_triggers = tuple(triggers)
+    elif cfg.telemetry.entropy_spike_threshold is not None:
+        resolved_triggers = (EntropySpikeTrigger(threshold=cfg.telemetry.entropy_spike_threshold),)
+    else:
+        resolved_triggers = ()
     resolved_inspection_queue: InspectionQueue = (
         inspection_queue
         if inspection_queue is not None

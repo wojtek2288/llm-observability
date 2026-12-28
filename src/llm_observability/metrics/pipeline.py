@@ -8,6 +8,7 @@ from llm_observability.domain.events import (
     TokenEvent,
     TokenMetrics,
 )
+from llm_observability.metrics.entropy import EntropyMetric
 from llm_observability.metrics.latency import LatencyMetric
 from llm_observability.metrics.protocol import TokenMetric
 
@@ -98,7 +99,7 @@ class MetricPipeline:
 
     @classmethod
     def default(cls) -> MetricPipeline:
-        return cls(metrics=(LatencyMetric(),))
+        return cls(metrics=(LatencyMetric(), EntropyMetric()))
 
     @property
     def metrics(self) -> tuple[TokenMetric, ...]:
