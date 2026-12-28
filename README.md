@@ -6,9 +6,9 @@ Async telemetry proxy and white-box interpretability toolkit for OpenAI-compatib
 
 - `src/llm_observability/domain/`: Slotted frozen dataclasses for token events, logprobs, stream context, metrics, summaries, and anomaly events.
 - `src/llm_observability/proxy/`: Zero-blocking FastAPI + `httpx` streaming proxy (`app.py`), incremental byte-level SSE decoder with `orjson` (`sse.py`), and pooled upstream client (`upstream.py`).
-- `src/llm_observability/metrics/`: Composable per-stream `TokenMetric` protocol, `MetricPipeline`, and built-in `LatencyMetric` (TTFT, TPOT, proxy overhead).
+- `src/llm_observability/metrics/`: Composable per-stream `TokenMetric` protocol, `MetricPipeline`, built-in `LatencyMetric` (TTFT, TPOT, proxy overhead), and `EntropyMetric` (top-k Shannon entropy, surprisal, perplexity, top-k probability mass).
 - `src/llm_observability/telemetry/`: Non-blocking bounded `AsyncTelemetryDispatcher` and `TelemetrySink` implementations (`NoopSink`, `InMemorySink`, `StructuredLogSink`).
-- `src/llm_observability/inspector/`: Cold-path `AnomalyTrigger` and non-blocking `InspectionQueue` seam for deep white-box inspection workers.
+- `src/llm_observability/inspector/`: Cold-path `AnomalyTrigger`, `EntropySpikeTrigger`, and non-blocking `InspectionQueue` seam for deep white-box inspection workers.
 - `benchmarks/bench_hotpath.py`: Hot-path micro-benchmark validating `< 0.1 ms / token` p99 proxy overhead.
 
 ## Quickstart
@@ -55,6 +55,7 @@ Nested environment variables use the `LLM_OBS_` prefix and `__` delimiter:
 | `LLM_OBS_UPSTREAM__TIMEOUT_SECONDS` | `120.0` |
 | `LLM_OBS_TELEMETRY__QUEUE_MAXSIZE` | `8192` |
 | `LLM_OBS_TELEMETRY__EMIT_STRUCTURED_LOGS` | `false` |
+| `LLM_OBS_TELEMETRY__ENTROPY_SPIKE_THRESHOLD` | `null` |
 
 ## Development
 
