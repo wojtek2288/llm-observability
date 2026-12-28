@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def _python_files() -> list[Path]:
     files: list[Path] = []
-    for directory in ("src", "tests", "benchmarks"):
+    for directory in ("src", "tests", "benchmarks", "scripts"):
         base = ROOT / directory
         if base.exists():
             files.extend(sorted(base.rglob("*.py")))
@@ -69,7 +69,7 @@ def test_ruff_lint() -> None:
 
 def test_mypy_strict() -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "mypy", "src", "tests", "benchmarks"],
+        [sys.executable, "-m", "mypy", "src", "tests", "benchmarks", "scripts"],
         cwd=ROOT,
         capture_output=True,
         text=True,

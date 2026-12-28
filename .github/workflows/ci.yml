@@ -26,7 +26,7 @@ jobs:
         run: uv run ruff check .
 
       - name: Type check
-        run: uv run mypy src tests benchmarks
+        run: uv run mypy src tests benchmarks scripts
 
       - name: Run tests and no-comments check
         run: uv run pytest -v
