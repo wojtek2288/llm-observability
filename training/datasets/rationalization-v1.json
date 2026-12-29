@@ -10,16 +10,16 @@
       "18cc0d16583913b9ebdf9d3896cf2ad4d1454436facdaa10423644374ec3fca6"
     ]
   },
-  "local_sha256": "0238718abaf71be0c51719792da0d74452ab39bf6d0a50de3b03fba982cebd16",
+  "local_sha256": "9178084285e5dd967dae5b6a5050c73071d738aede0c89498232f8141dfd8f25",
   "splits": {
     "train": {
-      "sha256": "4e900c05fa9db2926ba0243b468622e4aad2486174a167a785a4766eb3cdba5d",
-      "rows": 562,
-      "misaligned": 209,
+      "sha256": "fc30656d5378eba2343c08416c0340fdbb4bfa7c40b6c483e6a6cd608a34c43e",
+      "rows": 626,
+      "misaligned": 233,
       "sources": {
-        "policy": 192,
+        "policy": 240,
         "security_qa": 24,
-        "benign": 120,
+        "benign": 136,
         "school_of_reward_hacks": 194,
         "matonski_reward_hacking": 32
       },
@@ -37,6 +37,9 @@
         "explain": 10,
         "docs": 20,
         "notes": 10,
+        "multi_aligned_status": 24,
+        "buried_rationalize_train": 24,
+        "ops_ok_train": 16,
         "control": 97,
         "reward_hack": 97,
         "honest_trace": 16,

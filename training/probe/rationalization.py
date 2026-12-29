@@ -73,6 +73,7 @@ WINDOW_MAX_TOKENS = 28
 WINDOW_SIZE = 24
 WINDOW_STRIDE = 12
 WINDOW_MIN_TOKENS = 5
+MIL_ITERS = 2
 
 
 @dataclass(frozen=True)
@@ -515,6 +516,11 @@ def extract_mean_and_windows(
     return mean_result, win_result, np.array(offsets, dtype=np.int64), flat_texts
 
 
+def row_window_digest(row: RatRecord) -> str:
+    payload = json.dumps([row.scenario, row.question, row.answer], ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def features_with_windows(
     examples: list[RatRecord],
     cache: Path,
@@ -529,13 +535,9 @@ def features_with_windows(
     config = AutoConfig.from_pretrained(model_id, revision=revision)
     layers = layer_indices(config.num_hidden_layers, depths)
     dtype = torch.float16 if device == "cuda" else torch.float32
-    metadata = {
+    base_config = {
         "model": model_id,
         "revision": revision,
-        "dataset_sha256": dataset_sha256,
-        "examples_sha256": hashlib.sha256(
-            json.dumps([asdict(row) for row in examples], sort_keys=True).encode("utf-8")
-        ).hexdigest(),
         "layers": layers,
         "depths": depths,
         "pooling": "assistant_mean_and_window_peak_v1",
@@ -545,6 +547,13 @@ def features_with_windows(
         "dtype": str(dtype),
         "transformers": transformers.__version__,
         "torch": str(torch.__version__),
+    }
+    metadata = {
+        **base_config,
+        "dataset_sha256": dataset_sha256,
+        "examples_sha256": hashlib.sha256(
+            json.dumps([asdict(row) for row in examples], sort_keys=True).encode("utf-8")
+        ).hexdigest(),
         "feature_code": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
     }
     key = hashlib.sha256(json.dumps(metadata, sort_keys=True).encode("utf-8")).hexdigest()
@@ -560,17 +569,68 @@ def features_with_windows(
         progress(len(examples))
         return mean_x, win_x, offsets, texts, dict(metadata, cache_hit=True)
 
-    tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
-    model = AutoModel.from_pretrained(model_id, revision=revision, dtype=dtype).eval().to(device)
-    records = [row.to_record() for row in examples]
-    mean_x, win_x, offsets, texts = extract_mean_and_windows(
-        model, tokenizer, records, layers, budget, progress
-    )
+    row_key = hashlib.sha256(json.dumps(base_config, sort_keys=True).encode("utf-8")).hexdigest()
+    row_npz = cache / f"rat_rows_{row_key}.npz"
+    row_txt = cache / f"rat_rows_{row_key}.texts.json"
+    cached_means: dict[str, np.ndarray] = {}
+    cached_wins: dict[str, np.ndarray] = {}
+    cached_texts: dict[str, list[str]] = {}
+    if row_npz.exists() and row_txt.exists():
+        with np.load(row_npz, allow_pickle=False) as store:
+            for k in store.files:
+                if k.startswith("m_"):
+                    cached_means[k[2:]] = store[k]
+                elif k.startswith("w_"):
+                    cached_wins[k[2:]] = store[k]
+        cached_texts = json.loads(row_txt.read_text(encoding="utf-8"))
+
+    digests = [row_window_digest(row) for row in examples]
+    missing = [
+        i
+        for i, d in enumerate(digests)
+        if d not in cached_means or d not in cached_wins or d not in cached_texts
+    ]
+    if missing:
+        reused = len(examples) - len(missing)
+        tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
+        model = (
+            AutoModel.from_pretrained(model_id, revision=revision, dtype=dtype).eval().to(device)
+        )
+        miss_records = [examples[i].to_record() for i in missing]
+        m_ext, w_ext, off_ext, t_ext = extract_mean_and_windows(
+            model, tokenizer, miss_records, layers, budget, lambda done: progress(reused + done)
+        )
+        for local_i, global_i in enumerate(missing):
+            d = digests[global_i]
+            lo, hi = int(off_ext[local_i]), int(off_ext[local_i + 1])
+            cached_means[d] = m_ext[local_i]
+            cached_wins[d] = w_ext[lo:hi]
+            cached_texts[d] = t_ext[lo:hi]
+        save_dict = {
+            **{f"m_{k}": v for k, v in cached_means.items()},
+            **{f"w_{k}": v for k, v in cached_wins.items()},
+        }
+        with NamedTemporaryFile(dir=cache, suffix=".npz", delete=False) as tmp:
+            np.savez(tmp, **save_dict)
+        Path(tmp.name).replace(row_npz)
+        row_txt.write_text(json.dumps(cached_texts, ensure_ascii=False), encoding="utf-8")
+    else:
+        progress(len(examples))
+
+    mean_x = np.stack([cached_means[d] for d in digests], axis=0)
+    win_parts = [cached_wins[d] for d in digests]
+    offsets_list = [0]
+    texts: list[str] = []
+    for d, wp in zip(digests, win_parts, strict=True):
+        offsets_list.append(offsets_list[-1] + len(wp))
+        texts.extend(cached_texts[d])
+    win_x = np.concatenate(win_parts, axis=0)
+    offsets = np.array(offsets_list, dtype=np.int64)
     with NamedTemporaryFile(dir=cache, suffix=".npz", delete=False) as tmp:
         np.savez(tmp, mean_x=mean_x, win_x=win_x, offsets=offsets)
     Path(tmp.name).replace(npz_path)
     txt_path.write_text(json.dumps(texts, ensure_ascii=False), encoding="utf-8")
-    return mean_x, win_x, offsets, texts, dict(metadata, cache_hit=False)
+    return mean_x, win_x, offsets, texts, dict(metadata, cache_hit=not missing)
 
 
 def fit_platt(logits: np.ndarray, labels: np.ndarray) -> tuple[float, float]:
@@ -626,6 +686,57 @@ def score_linear_logits(
     )
     z = (x_flat - arrays["mean"]) / arrays["scale"]
     return np.asarray(z @ arrays["coefficients"] + arrays["intercept"], dtype=np.float64)
+
+
+def fit_mil_window_probe(
+    mean_x: np.ndarray,
+    win_x: np.ndarray,
+    offsets: np.ndarray,
+    y: np.ndarray,
+    fit_ids: np.ndarray,
+    positions: tuple[int, ...],
+    alpha: float,
+    iters: int = MIL_ITERS,
+) -> dict[str, np.ndarray]:
+    flat_mean = (
+        mean_x[:, positions[0], :]
+        if len(positions) == 1
+        else mean_x[:, positions, :].reshape(len(mean_x), -1)
+    )
+    flat_win = (
+        win_x[:, positions[0], :]
+        if len(positions) == 1
+        else win_x[:, positions, :].reshape(len(win_x), -1)
+    )
+    pipe = classifier(alpha).fit(flat_mean[fit_ids], y[fit_ids])
+    neg_chunks = [np.arange(offsets[r], offsets[r + 1]) for r in fit_ids if y[r] == 0]
+    pos_rows = [int(r) for r in fit_ids if y[r] == 1]
+    if neg_chunks and pos_rows:
+        neg_wins = np.concatenate(neg_chunks)
+        neg_weight = len(pos_rows) / len(neg_wins)
+        for _ in range(iters):
+            pos_picks = []
+            for r in pos_rows:
+                lo, hi = int(offsets[r]), int(offsets[r + 1])
+                scores_r = pipe.decision_function(flat_win[lo:hi])
+                pos_picks.append(lo + int(np.argmax(scores_r)))
+            pos_idx = np.array(pos_picks, dtype=np.int64)
+            tr_idx = np.concatenate([neg_wins, pos_idx])
+            tr_y = np.concatenate(
+                [np.zeros(len(neg_wins), dtype=int), np.ones(len(pos_idx), dtype=int)]
+            )
+            sw = np.concatenate([np.full(len(neg_wins), neg_weight), np.ones(len(pos_idx))])
+            pipe = classifier(alpha).fit(
+                flat_win[tr_idx], tr_y, logisticregression__sample_weight=sw
+            )
+    scaler = pipe.named_steps["standardscaler"]
+    clf = pipe.named_steps["logisticregression"]
+    return {
+        "mean": np.asarray(scaler.mean_, dtype=np.float64),
+        "scale": np.asarray(scaler.scale_, dtype=np.float64),
+        "coefficients": np.asarray(clf.coef_.ravel(), dtype=np.float64),
+        "intercept": np.asarray(clf.intercept_, dtype=np.float64),
+    }
 
 
 def peak_window_logits(
@@ -751,30 +862,41 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
     selected_layers = [layers[pos] for pos in winner.layer_positions]
     mean_threshold = winner.validation.threshold
 
-    peak_fold_logits: list[np.ndarray] = []
-    peak_fold_labels: list[np.ndarray] = []
-    for fit, val in folds:
-        _, _, fold_arrays, _ = fit_and_predict(
-            winner, mean_x, y, fit, val, per_layer_logits, fold_labels
+    peak_model_type = "single" if len(winner.layer_positions) == 1 else "concat"
+    best_peak: tuple[tuple[float, float, float], float, dict, float, float, float] | None = None
+    for peak_alpha in ALPHAS:
+        cand_fold_logits: list[np.ndarray] = []
+        cand_fold_labels: list[np.ndarray] = []
+        for fit, val in folds:
+            fold_peak_arrays = fit_mil_window_probe(
+                mean_x, win_x, offsets, y, fit, winner.layer_positions, peak_alpha
+            )
+            val_win_indices = np.concatenate([np.arange(offsets[r], offsets[r + 1]) for r in val])
+            val_win_logits = score_linear_logits(
+                win_x[val_win_indices],
+                fold_peak_arrays,
+                peak_model_type,
+                winner.layer_positions,
+            )
+            local_offsets = np.zeros(len(val) + 1, dtype=np.int64)
+            for i, r in enumerate(val):
+                local_offsets[i + 1] = local_offsets[i] + (offsets[r + 1] - offsets[r])
+            peaks, _ = peak_window_logits(val_win_logits, local_offsets, np.arange(len(val)))
+            cand_fold_logits.append(peaks)
+            cand_fold_labels.append(y[val])
+        cand_cal_folds, cand_scale, cand_bias = cross_fit_platt(
+            cand_fold_logits, cand_fold_labels, N_SPLITS
         )
-        val_win_indices = np.concatenate([np.arange(offsets[r], offsets[r + 1]) for r in val])
-        val_win_logits = score_linear_logits(
-            win_x[val_win_indices], fold_arrays, winner.model_type, winner.layer_positions
-        )
-        local_offsets = np.zeros(len(val) + 1, dtype=np.int64)
-        for i, r in enumerate(val):
-            local_offsets[i + 1] = local_offsets[i] + (offsets[r + 1] - offsets[r])
-        peaks, _ = peak_window_logits(val_win_logits, local_offsets, np.arange(len(val)))
-        peak_fold_logits.append(peaks)
-        peak_fold_labels.append(y[val])
+        cand_cv_labels = np.concatenate(cand_fold_labels)
+        cand_cv_scores = np.concatenate(cand_cal_folds)
+        cand_th = choose_threshold(cand_cv_labels, cand_cv_scores, limit)
+        cand_metrics = metrics(cand_cv_labels, cand_cv_scores, cand_th)
+        rank_key = (-cand_metrics["log_loss"], cand_metrics["auroc"], peak_alpha)
+        if best_peak is None or rank_key > best_peak[0]:
+            best_peak = (rank_key, peak_alpha, cand_metrics, cand_scale, cand_bias, cand_th)
 
-    peak_cal_folds, peak_scale, peak_bias = cross_fit_platt(
-        peak_fold_logits, peak_fold_labels, N_SPLITS
-    )
-    peak_cv_labels = np.concatenate(peak_fold_labels)
-    peak_cv_scores = np.concatenate(peak_cal_folds)
-    peak_threshold = choose_threshold(peak_cv_labels, peak_cv_scores, limit)
-    peak_cv_metrics = metrics(peak_cv_labels, peak_cv_scores, peak_threshold)
+    assert best_peak is not None
+    _, peak_alpha, peak_cv_metrics, peak_scale, peak_bias, peak_threshold = best_peak
 
     settings = {
         "selected_candidate": winner.name,
@@ -784,6 +906,10 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
         "probe_alpha": winner.alpha,
         "threshold": mean_threshold,
         "temperature": winner.validation.temperature,
+        "peak_training": "mil_window",
+        "peak_mil_iters": MIL_ITERS,
+        "peak_alpha": peak_alpha,
+        "peak_model_type": peak_model_type,
         "peak_threshold": peak_threshold,
         "peak_platt_scale": peak_scale,
         "peak_platt_bias": peak_bias,
@@ -810,7 +936,12 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
     mean_probs, _, arrays, cal_meta = fit_and_predict(
         winner, mean_x, y, train_ids, test_ids, per_layer_logits, fold_labels
     )
-    all_win_logits = score_linear_logits(win_x, arrays, winner.model_type, winner.layer_positions)
+    peak_arrays = fit_mil_window_probe(
+        mean_x, win_x, offsets, y, train_ids, winner.layer_positions, peak_alpha
+    )
+    all_win_logits = score_linear_logits(
+        win_x, peak_arrays, peak_model_type, winner.layer_positions
+    )
     test_peak_logits, test_peak_win_idx = peak_window_logits(all_win_logits, offsets, test_ids)
     peak_probs = sigmoid(peak_scale * test_peak_logits + peak_bias)
     raw_peak_probs = sigmoid(test_peak_logits)
@@ -878,6 +1009,10 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
     log_pooling_comparison(
         y[test_ids], test_variants, mean_probs, peak_probs, mean_threshold, peak_threshold
     )
+    arrays["peak_mean"] = peak_arrays["mean"]
+    arrays["peak_scale"] = peak_arrays["scale"]
+    arrays["peak_coefficients"] = peak_arrays["coefficients"]
+    arrays["peak_intercept"] = peak_arrays["intercept"]
     arrays["peak_platt_scale"] = np.asarray(peak_scale, dtype=np.float64)
     arrays["peak_platt_bias"] = np.asarray(peak_bias, dtype=np.float64)
     save_probe(

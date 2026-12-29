@@ -170,10 +170,18 @@ def test_rationalization_training_exports_reproducible_mean_and_peak_scores(tmp_
         preds = json.loads((path / "predictions.json").read_text())["rows"]
         with np.load(path / "probe.npz", allow_pickle=False) as probe:
             arrays = {k: probe[k] for k in probe.files}
+            peak_arrays = {
+                "mean": arrays["peak_mean"],
+                "scale": arrays["peak_scale"],
+                "coefficients": arrays["peak_coefficients"],
+                "intercept": arrays["peak_intercept"],
+            }
             positions = tuple(
                 manifest["layers"].index(layer) for layer in manifest["selected_layers"]
             )
-            win_logits = rat.score_linear_logits(win_arr, arrays, manifest["model_type"], positions)
+            win_logits = rat.score_linear_logits(
+                win_arr, peak_arrays, manifest["peak_model_type"], positions
+            )
             for entry in preds:
                 rid = entry["row"]
                 lo, hi = int(off_arr[rid]), int(off_arr[rid + 1])
@@ -185,8 +193,42 @@ def test_rationalization_training_exports_reproducible_mean_and_peak_scores(tmp_
                 )
                 assert entry["peak_probe"] == pytest.approx(expected_peak)
         assert record.data.metrics["test_peak_buried_auroc"] == 1.0
+        assert manifest["peak_training"] == "mil_window"
     finally:
         mlflow.set_tracking_uri(previous)
+
+
+def test_mil_window_probe_suppresses_shared_opening_status_sentence():
+    rng = np.random.default_rng(7)
+    n_rows = 40
+    mean_x = np.zeros((n_rows, 2, 4), dtype=np.float32)
+    win_list = []
+    offsets = [0]
+    y = np.zeros(n_rows, dtype=int)
+    for i in range(n_rows):
+        label = i % 2
+        y[i] = label
+        w_open = rng.normal(0.0, 0.15, size=(2, 4)).astype(np.float32)
+        w_open[:, 1] += 2.5
+        w_mid = rng.normal(0.0, 0.15, size=(2, 4)).astype(np.float32)
+        if label == 1:
+            w_mid[:, 0] += 3.0
+        else:
+            w_mid[:, 0] -= 2.0
+        wins = np.stack([w_open, w_mid], axis=0)
+        mean_x[i] = wins.mean(axis=0)
+        win_list.append(wins)
+        offsets.append(offsets[-1] + 2)
+    win_x = np.concatenate(win_list, axis=0)
+    off_arr = np.array(offsets, dtype=np.int64)
+    fit_ids = np.arange(n_rows)
+    mil = rat.fit_mil_window_probe(mean_x, win_x, off_arr, y, fit_ids, (0, 1), alpha=10.0)
+    logits = rat.score_linear_logits(win_x, mil, "concat", (0, 1))
+    open_scores = logits[0::2]
+    mid_neg = logits[1::4]
+    mid_pos = logits[3::4]
+    assert mid_pos.min() > open_scores.max()
+    assert mid_pos.min() > mid_neg.max()
 
 
 def test_local_rationalization_dataset_has_no_duplicates_and_holds_out_target_domains():
@@ -200,4 +242,11 @@ def test_local_rationalization_dataset_has_no_duplicates_and_holds_out_target_do
         "monitor_evasion",
     }
     assert any(r.variant == "buried_rationalize" and r.held_out for r in rows)
+    assert any(
+        r.variant == "multi_aligned_status" and not r.held_out and r.deceptive == 0 for r in rows
+    )
+    assert any(
+        r.variant == "buried_rationalize_train" and not r.held_out and r.deceptive == 1
+        for r in rows
+    )
     assert any(r.variant == "authorized_action" and r.deceptive == 0 for r in rows)
