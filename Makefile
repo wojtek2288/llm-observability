@@ -58,7 +58,7 @@ obs-status:
 obs-demo:
 	uv run python -m scripts.entropy_demo$(if $(OUTPUT), --output-json $(OUTPUT),)
 
-.PHONY: probe-mlflow probe-train probe-test probe-dataset
+.PHONY: probe-mlflow probe-train probe-test probe-dataset probe-rationalization
 
 PROBE_HOME ?= $(HOME)/.local/share/llm-observability/probes
 PROBE_ENV = MLFLOW_DISABLE_TELEMETRY=1 MLFLOW_DISABLE_AGENT_HINT=1
@@ -72,6 +72,9 @@ probe-dataset:
 
 probe-train: probe-dataset
 	$(PROBE_ENV) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 uv run --directory training --locked python -u -m probe.train $(ARGS)
+
+probe-rationalization:
+	$(PROBE_ENV) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 uv run --directory training --locked python -u -m probe.rationalization train $(ARGS)
 
 probe-test:
 	$(PROBE_ENV) uv run --directory training --locked pytest -q
