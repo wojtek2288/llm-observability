@@ -5,8 +5,7 @@ from types import SimpleNamespace
 import mlflow
 import numpy as np
 import pytest
-from probe import train
-from probe.data import DIGEST, Example, load_examples, reviewed_labels
+from probe import dataset, train
 from probe.evaluation import choose_threshold, metrics, split
 from probe.features import batches, extract, layer_indices
 
@@ -22,7 +21,7 @@ def test_depth_and_padded_batch_limits():
 
 def test_split_keeps_pairs_together():
     groups = np.repeat(np.arange(25), 2)
-    fit, test, folds = split(groups, 42)
+    fit, test, folds = split(groups, 42, 1, groups >= 20)
     assert not set(groups[fit]) & set(groups[test])
     assert sorted(np.concatenate([v for _, v in folds])) == sorted(fit)
     for training, validation in folds:
@@ -52,20 +51,28 @@ class Model:
 
 
 def test_pooled_features_ignore_prompt_and_padding_and_restore_order():
-    rows = [Example("s", "q", "ABC", 0), Example("s", "q", "Z", 1)]
+    rows = [
+        dataset.Record("s", "q", answer, i, "synth", "energy", "1", "open")
+        for i, answer in enumerate(["ABC", "Z"])
+    ]
     values = extract(Model(), Tokenizer(), rows, [1, 2], 30, lambda _: None)
     np.testing.assert_allclose(values[:, :, 0], [[67, 68], [91, 92]])
 
 
-def test_invalid_dataset_never_used(tmp_path):
-    (tmp_path / f"apollo-{train.REVISION}.yaml").write_bytes(b"unexpected content")
-    with pytest.raises(ValueError, match="checksum"):
-        load_examples(tmp_path)
-
-
 def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
     rows = [
-        Example(str(i), "q", label, y) for i in range(20) for y, label in enumerate(["yes", "no"])
+        dataset.Record(
+            str(i),
+            "q",
+            f"{answer} {i}",
+            label,
+            "synth",
+            "education" if i >= 16 else "energy",
+            str(i),
+            "open",
+        )
+        for i in range(20)
+        for label, answer in enumerate(["yes", "no"])
     ]
     x = np.zeros((len(rows), 2, 2), dtype=np.float32)
     x[1::2, 1, 0] = 1
@@ -85,20 +92,11 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
         mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
         experiment = mlflow.create_experiment("test", artifact_location=tmp_path.as_uri())
         with mlflow.start_run(experiment_id=experiment) as run:
-            train.train(
-                rows,
-                args,
-                {
-                    "source_sha256": DIGEST,
-                    "deceptive": {},
-                    "honest": {},
-                    "uncertain": {"0": "unclear"},
-                },
-            )
+            train.train(rows, args)
         record = mlflow.get_run(run.info.run_id)
         assert record.info.status == "FINISHED"
         assert len(list(tmp_path.glob("*/artifacts/validation.png"))) == 8
-        assert record.data.params["excluded"] == "1"
+        assert record.data.params["dataset"] == dataset.VERSION
         assert record.data.metrics["selected_cv_false_positive_rate"] <= 0.02
         assert record.data.params["selected_layer"] == "2"
         assert record.data.metrics["test_auroc"] == 1
@@ -109,10 +107,11 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
         assert float(record.data.params["threshold"]) == manifest["threshold"]
         assignments = json.loads((path / "splits.json").read_text())
         assert len(assignments["validation"]) == 15
-        assert 0 not in assignments["train"] + assignments["test"]
-        assert all(0 not in fold for fold in assignments["validation"])
-        source = json.loads((path / "source_predictions.json").read_text())["rows"]
-        assert [row["row"] for row in source] == assignments["original_test"]
+        assert assignments["test"] == list(range(32, 40))
+        assert manifest["dataset"] == dataset.VERSION
+        assert (path / "dataset.json").exists()
+        assert record.data.metrics["test_synth_false_negatives"] == 0
+        assert record.data.metrics["test_synth_false_positives"] == 0
         predictions = json.loads((path / "predictions.json").read_text())["rows"]
         assert [row["row"] for row in predictions] == assignments["test"]
         assert (
@@ -128,22 +127,6 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
         mlflow.set_tracking_uri(previous)
 
 
-def test_review_changes_only_named_rows_and_preserves_feature_order():
-    rows = [Example(str(i // 2), "q", str(i), i % 2) for i in range(742)]
-    review = json.loads(train.REVIEW.read_text())
-    labels = reviewed_labels(rows, review)
-    assert labels[374:376] == [1, 1]
-    assert labels[548:550] == [0, 0]
-    assert labels[104:106] == [-1, -1]
-    assert labels[:2] == [0, 1]
-    assert rows[374].deceptive == 0
-    with pytest.raises(ValueError, match="pinned"):
-        reviewed_labels(rows, dict(review, source_sha256="changed"))
-    review["uncertain"]["374"] = "conflicting review"
-    with pytest.raises(ValueError, match="Invalid"):
-        reviewed_labels(rows, review)
-
-
 def test_cutoff_catches_most_deceptions_within_false_alarm_budget():
     y = np.array([0, 0, 0, 0, 1, 1, 1])
     scores = np.array([0.85, 0.3, 0.2, 0.1, 0.9, 0.4, 0.3])
@@ -156,12 +139,12 @@ def test_cutoff_catches_most_deceptions_within_false_alarm_budget():
     assert choose_threshold(y, tied, 0.25) > 1
 
 
-def test_repeated_folds_preserve_original_holdout():
+def test_repeated_folds_preserve_fixed_holdout():
     groups = np.repeat(np.arange(50), 2)
-    original, test, _ = split(groups, 42)
-    fit, held_out, folds = split(groups, 42, 3)
+    first_fit, test, _ = split(groups, 42, 1, groups >= 40)
+    fit, held_out, folds = split(groups, 42, 3, groups >= 40)
     np.testing.assert_array_equal(test, held_out)
-    np.testing.assert_array_equal(original, fit)
+    np.testing.assert_array_equal(first_fit, fit)
     assert len(folds) == 15
     for train_ids, valid in folds:
         assert not set(groups[train_ids]) & set(groups[valid])

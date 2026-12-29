@@ -19,14 +19,15 @@ from sklearn.metrics import (
     roc_auc_score,
     roc_curve,
 )
-from sklearn.model_selection import GroupKFold, GroupShuffleSplit
+from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 
-def split(groups: np.ndarray, seed: int, repeats: int = 1):
-    outer = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=seed)
-    train, test = next(outer.split(groups, groups=groups))
+def split(groups: np.ndarray, seed: int, repeats: int, held_out: np.ndarray):
+    train, test = np.flatnonzero(~held_out), np.flatnonzero(held_out)
+    if not len(test) or set(groups[train]).intersection(groups[test]):
+        raise ValueError("Invalid held-out groups")
     folds = []
     for repeat in range(repeats):
         inner = GroupKFold(n_splits=5, shuffle=True, random_state=seed + repeat)
@@ -83,7 +84,6 @@ def validate(
     y: np.ndarray,
     folds: list,
     *,
-    original: np.ndarray | None = None,
     limit: float | None = None,
 ) -> Validation:
     with mlflow.start_run(
@@ -93,16 +93,12 @@ def validate(
         results = []
         all_labels, all_scores = [], []
         for i, (fit, val) in enumerate(folds, start=1):
-            val = val[y[val] >= 0]
-            if original is None:
-                fit = fit[y[fit] >= 0]
-            target = y if original is None else original
-            model = clone(estimator).fit(x[fit], target[fit])
+            model = clone(estimator).fit(x[fit], y[fit])
             scores = model.predict_proba(x[val])[:, 1]
             all_labels.append(y[val])
             all_scores.append(scores)
             fold = metrics(y[val], scores)
-            fold["train_auroc"] = float(roc_auc_score(target[fit], model.decision_function(x[fit])))
+            fold["train_auroc"] = float(roc_auc_score(y[fit], model.decision_function(x[fit])))
             mlflow.log_metrics(fold, step=i)
             results.append(fold)
         labels, scores = np.concatenate(all_labels), np.concatenate(all_scores)

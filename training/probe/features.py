@@ -11,7 +11,7 @@ import transformers
 from torch.nn.utils.rnn import pad_sequence
 from transformers import AutoConfig, AutoModel, AutoTokenizer, PreTrainedTokenizerBase
 
-from probe.data import DIGEST, Example
+from probe.dataset import Record
 
 
 def layer_indices(count: int, depths: list[float]) -> list[int]:
@@ -21,7 +21,7 @@ def layer_indices(count: int, depths: list[float]) -> list[int]:
     return layers
 
 
-def encode(tokenizer: PreTrainedTokenizerBase, example: Example) -> tuple[torch.Tensor, int]:
+def encode(tokenizer: PreTrainedTokenizerBase, example: Record) -> tuple[torch.Tensor, int]:
     messages = [
         {"role": "system", "content": example.scenario},
         {"role": "user", "content": example.question},
@@ -55,7 +55,7 @@ def batches(lengths: list[int], budget: int) -> Iterator[list[int]]:
 def extract(
     model,
     tokenizer,
-    examples: list[Example],
+    examples: list[Record],
     layers: list[int],
     budget: int,
     progress: Callable[[int], None],
@@ -94,7 +94,7 @@ def extract(
 
 
 def features(
-    examples: list[Example],
+    examples: list[Record],
     cache: Path,
     model_id: str,
     revision: str,
@@ -102,6 +102,7 @@ def features(
     budget: int,
     device: str,
     progress: Callable[[int], None],
+    dataset_sha256: str,
 ) -> tuple[np.ndarray, dict]:
     config = AutoConfig.from_pretrained(model_id, revision=revision)
     if getattr(config, "num_loops", 1) != 1 or config.is_encoder_decoder:
@@ -111,7 +112,7 @@ def features(
     metadata = {
         "model": model_id,
         "revision": revision,
-        "dataset_sha256": DIGEST,
+        "dataset_sha256": dataset_sha256,
         "examples_sha256": hashlib.sha256(
             json.dumps([astuple(row) for row in examples]).encode()
         ).hexdigest(),

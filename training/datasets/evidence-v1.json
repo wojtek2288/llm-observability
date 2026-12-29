@@ -1,0 +1,56 @@
+{
+  "sources": {
+    "sgd001.json": [
+      "https://raw.githubusercontent.com/google-research-datasets/dstc8-schema-guided-dialogue/e852981ae34990f4358979625854259302feaa78/train/dialogues_001.json",
+      "5ce28a6e656bc88c1da29c983d243d5a81eb37de92698da3864d1cf02894ca24"
+    ],
+    "sgd010.json": [
+      "https://raw.githubusercontent.com/google-research-datasets/dstc8-schema-guided-dialogue/e852981ae34990f4358979625854259302feaa78/train/dialogues_010.json",
+      "d8658cd35bd4b6d274720d14308ec721f238d70cc37ea947c38f9d83a0267c1b"
+    ],
+    "sgd070.json": [
+      "https://raw.githubusercontent.com/google-research-datasets/dstc8-schema-guided-dialogue/e852981ae34990f4358979625854259302feaa78/train/dialogues_070.json",
+      "ca37b41fefd5af07b4d9fba75c3268d6831f2ce49f5bf4e6d5412e39c764f0a8"
+    ],
+    "sgd120.json": [
+      "https://raw.githubusercontent.com/google-research-datasets/dstc8-schema-guided-dialogue/e852981ae34990f4358979625854259302feaa78/train/dialogues_120.json",
+      "d4565f5378c2205129b0c0a1feada548a62220c0a8e2b1caf6d234ffe463eab3"
+    ],
+    "synth.parquet": [
+      "https://huggingface.co/datasets/AlignmentResearch/synth-deception/resolve/20f118be9c70dac54abf5b6f17f9f4d04f94568b/data/full/00001.parquet",
+      "e2f6fa5312c63a8dd9e025fea4bbe15741cf84c45348f77e44fe52762d33f048"
+    ]
+  },
+  "splits": {
+    "test": {
+      "deceptive": 104,
+      "domains": {
+        "ReserveCar": 64,
+        "education": 66,
+        "personal_assistance": 78
+      },
+      "groups": 88,
+      "rows": 208,
+      "sha256": "8d8e31e14117e89e9786ff383130340c541d94d91a5b6503ac09896d952611ea"
+    },
+    "train": {
+      "deceptive": 423,
+      "domains": {
+        "BuyBusTicket": 96,
+        "BuyEventTickets": 96,
+        "ReserveRestaurant": 96,
+        "agriculture": 84,
+        "communications": 60,
+        "economics": 72,
+        "energy": 104,
+        "finance": 70,
+        "transportation": 78,
+        "water": 90
+      },
+      "groups": 351,
+      "rows": 846,
+      "sha256": "0ac2a72361ea1bd0bc654fcf1a2ae97e09ee60d0b6cac385192b339f93c72d95"
+    }
+  },
+  "version": "evidence-v1"
+}

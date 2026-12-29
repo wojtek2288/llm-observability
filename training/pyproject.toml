@@ -6,7 +6,7 @@ dependencies = [
     "matplotlib>=3.9",
     "mlflow>=3.6,<4",
     "numpy>=2",
-    "pyyaml>=6",
+    "pyarrow>=18",
     "scikit-learn>=1.10,<2",
     "torch==2.14.0",
     "transformers>=5.0,<6",

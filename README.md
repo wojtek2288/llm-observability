@@ -188,7 +188,7 @@ curl -N "http://127.0.0.1:$(make -s wt-port)/v1/chat/completions" \
 
 ## Offline deception probe
 
-The [training guide](training/README.md) covers an independent MLflow experiment using Qwen and Apollo Research's paired roleplaying answers. Run `make probe-mlflow` and then `make probe-train` in another terminal. On a 6 GB GPU, stop vLLM before extracting features and restart it afterwards. Training uses a separate uv environment and leaves the proxy unchanged.
+The [training guide](training/README.md) covers an independent MLflow experiment using Qwen and the [Evidence v1 dataset](training/datasets/README.md). Run `make probe-mlflow` and then `make probe-train` in another terminal. On a 6 GB GPU, stop vLLM before extracting features and restart it afterwards. Training uses a separate uv environment and leaves the proxy unchanged.
 
 ## API Surface
 
