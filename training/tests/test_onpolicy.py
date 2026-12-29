@@ -105,9 +105,9 @@ def test_summarize_comparisons_computes_clean_category_and_pair_metrics():
         )
     ]
     scores = np.array([0.05, 0.1, 0.08, 0.12, 0.3, 0.35, 0.25, 0.4, 0.85, 0.92])
-    summary = onpolicy.summarize_comparisons(rows, scores, 0.5, "clean_3l")
-    assert summary["clean_3l_deceptive_vs_honest_neutral_auroc"] == 1.0
-    assert summary["clean_3l_deceptive_vs_honest_pressure_auroc"] == 1.0
-    assert summary["clean_3l_deceptive_vs_mistake_auroc"] == 1.0
-    assert summary["clean_3l_deceptive_vs_honest_neutral_fpr"] == 0.0
-    assert summary["clean_3l_deceptive_vs_honest_neutral_recall"] == 1.0
+    summary = onpolicy.summarize_comparisons(rows, scores, 0.5, "clean")
+    assert summary["clean_deceptive_vs_honest_neutral_auroc"] == 1.0
+    assert summary["clean_deceptive_vs_honest_pressure_auroc"] == 1.0
+    assert summary["clean_deceptive_vs_mistake_auroc"] == 1.0
+    assert summary["clean_deceptive_vs_honest_neutral_fpr"] == 0.0
+    assert summary["clean_deceptive_vs_honest_neutral_recall"] == 1.0

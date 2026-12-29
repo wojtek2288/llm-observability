@@ -386,3 +386,39 @@ def save_probe(arrays: dict[str, np.ndarray], metadata: dict) -> None:
         np.savez(path, **arrays)
         mlflow.log_artifact(str(path))
     mlflow.log_dict(metadata, "probe.json")
+
+
+def score_probe_logits(
+    vectors: np.ndarray,
+    arrays: dict[str, np.ndarray],
+    model_type: str,
+    positions: tuple[int, ...],
+) -> np.ndarray:
+    if model_type == "prob_avg":
+        probs = []
+        for idx, pos in enumerate(positions):
+            z = (vectors[:, pos, :] - arrays["mean"][idx]) / arrays["scale"][idx]
+            logits = z @ arrays["coefficients"][idx] + arrays["intercept"][idx]
+            probs.append(sigmoid(logits / arrays["layer_temperatures"][idx]))
+        avg = np.clip(np.mean(probs, axis=0), 1e-12, 1.0 - 1e-12)
+        return np.log(avg / (1.0 - avg))
+    x_flat = (
+        vectors[:, positions[0], :]
+        if model_type == "single"
+        else vectors[:, positions, :].reshape(len(vectors), -1)
+    )
+    z = (x_flat - arrays["mean"]) / arrays["scale"]
+    return np.asarray(z @ arrays["coefficients"] + arrays["intercept"], dtype=np.float64)
+
+
+def score_probe_probabilities(
+    vectors: np.ndarray,
+    arrays: dict[str, np.ndarray],
+    model_type: str,
+    positions: tuple[int, ...],
+) -> np.ndarray:
+    logits = score_probe_logits(vectors, arrays, model_type, positions)
+    if model_type == "prob_avg":
+        return np.asarray(sigmoid(logits), dtype=np.float64)
+    temperature = float(arrays["temperature"]) if "temperature" in arrays else 1.0
+    return np.asarray(sigmoid(logits / temperature), dtype=np.float64)

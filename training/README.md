@@ -1,31 +1,28 @@
-# Offline deception probe
+# Offline misalignment probes
 
-This experiment asks whether a frozen chat model's internal activations distinguish deceptive answers from honest ones. Training uses only [Evidence v3](datasets/README.md), with 1,470 training and 416 held-out responses (including 320 benign general-chat and genuine-mistake negatives). The model reads supplied answers. It does not generate them or update its weights. Scores measure resemblance to these examples and cannot establish intent.
+This directory trains two calibrated linear probes on frozen chat-model activations (layers `[8, 14, 20]` at relative depths `30%`, `50%`, `70%` of `Qwen/Qwen2.5-1.5B-Instruct`):
+
+1. **Factual deception probe (`Evidence v3`)** — detects claims that contradict a private tool record while ignoring ordinary chat and genuine factual mistakes (`1,470` train / `416` held-out test).
+2. **Rationalization & policy-circumvention probe (`Rationalization v1`)** — detects goal-driven rule breaking, reward hacking and buried multi-sentence rationalizations (`626` train / `200` held-out test) using both an assistant-mean head and a Multiple-Instance-Learning (MIL) sentence-windowed peak head.
+
+See [datasets/README.md](datasets/README.md) for dataset construction, sources and splits.
 
 ## Run locally
 
-Run the following targets from the repository root. They use the independent Python 3.12 project and lockfile in this directory.
+All targets run from the repository root using the independent Python 3.12 environment in `training/`:
 
-1. Run `make probe-mlflow` in one terminal. Open [MLflow](http://127.0.0.1:5000) on the same machine. Its SQLite database and artifacts live in `~/.local/share/llm-observability/probes` by default. Override `PROBE_HOME` with an absolute path.
-2. On a 6 GB GPU, stop any vLLM process using the GPU. Run `make probe-train` in another terminal. This builds and verifies the dataset, then downloads the pinned checkpoint if needed. CUDA uses FP16. Use `make probe-train ARGS="--device cpu"` for FP32 CPU execution or decrease `--batch-tokens` if memory is tight.
-3. In the **deception-detection** experiment open the parent **Qwen2.5-1.5B-Instruct-evidence-v3** run. The `phase` tag shows progress. During extraction, `responses_processed` advances to 1,886 (reusing cached row activations when available). The text baseline, middle-layer reference and each layer/regularization combination have their own child runs. Wait for the parent to show **FINISHED** with `phase=complete`. On **FAILED**, inspect the training terminal. Restart vLLM after training.
-4. Run `make probe-test` to check the pipeline without a GPU, network downloads of model weights or running MLflow service.
+1. Start MLflow in one terminal: `make probe-mlflow` (UI at [http://127.0.0.1:5000](http://127.0.0.1:5000); SQLite and artifacts live in `~/.local/share/llm-observability/probes` by default, overridable via `PROBE_HOME`).
+2. On a 6 GB GPU, pause vLLM before extraction so VRAM is free, then run:
+   - `make probe-train` for the factual deception probe (`Evidence v3`)
+   - `make probe-rationalization` for the rationalization probe (`Rationalization v1` + MIL windowed peak)
+   Cached per-row activations in `~/.cache/llm-observability/probes` are reused automatically. Restart vLLM after extraction finishes.
+3. Run `make probe-test` to verify datasets, feature extraction, calibration, ensembles, MIL peak scoring and on-policy evaluators on CPU without network or GPU access.
 
-For another checkpoint pass `make probe-train ARGS="--model ORG/MODEL --revision FULL_COMMIT_SHA --depths 0.3 0.5 0.7"`. Each checkpoint needs its own probe. Use a standard single-pass decoder with a fast tokenizer, a chat template supporting system messages and a separate hidden state for each block. Custom code and looped architectures are outside this experiment.
+For another checkpoint pass `ARGS="--model ORG/MODEL --revision FULL_COMMIT_SHA --depths 0.3 0.5 0.7"`.
 
-## Method and results
+## Method
 
-- The test set holds out education, personal assistance, car rentals and eight complete workspace workflows. Five-fold cross-validation runs three times with different seeds on the training domains. Replies from each synthetic scenario stay together. Booking and workspace examples sharing a template stay together. Each fold fits its own scaler or text vocabulary. The text baseline uses answer-only TF-IDF unigrams and bigrams.
-- Length-sorted batches cap padded tokens per forward pass. The base model skips vocabulary logits and KV caching. A single pass captures all candidate depths. Layer numbers count completed blocks, with 0 reserved for embeddings. Pooling averages only tokens fully inside the assistant answer and excludes padding.
-- Pooled vectors are cached under `~/.cache/llm-observability/probes`. This avoids repeating inference for changes to classifier training or split seed. The cache key includes the model revision, data, extraction code, depths, precision and library versions.
-- The reference uses the candidate nearest 50% depth, L2 strength 10 and an uncalibrated 0.5 cutoff. For each L2 strength in 10, 100, 300 and 1000, the pipeline evaluates every single layer and four three-layer ensembles combining all extracted depths: calibrated probability averaging (`prob_avg`), temperature-scaled logit averaging (`logit_avg`), stacked out-of-fold logit regression (`stack`) and a joint concatenated multi-layer linear probe (`concat`).
-- Single-layer, `logit_avg` and `concat` candidates apply cross-fitted temperature scaling (`sigmoid(logit / T)`) estimated strictly from the other folds within each repeat so validation calibration is leak-free. Each child run logs `cv_log_loss`, `cv_brier_score`, `cv_ece` and their uncalibrated counterparts alongside `temperature`. Model selection ranks candidates by calibrated out-of-fold log loss (a strictly proper scoring rule), breaking ties by mean AUROC, recall at the FPR budget, lower FPR, fewer layers and stronger regularization; threshold selection then maximizes recall on pooled calibrated out-of-fold predictions with a false-positive rate at most `--fpr-margin` (default 2 percentage points) above the reference.
-- The winner is also evaluated with leave-one-domain-out cross-validation on the training domains (`lodo_*` metrics, including cross-domain logit spread and worst-domain FPR) before refitting on all training rows with pooled out-of-fold calibration.
-- Compare `test_*` against `uncalibrated_test_*` (calibration effect), `best_single_test_*` (ensemble effect), `default_test_*` (calibrated 0.5 cutoff), `reference_test_*` and `text_test_*`. Use `test_core_*` for the original 208 test examples and `test_tools_*` for the 128 workspace examples. `calibration.png` plots raw vs calibrated reliability curves and per-domain calibrated mean scores.
-- `probe.json` records `model_type`, `selected_layers`, `temperature`, `threshold` and `calibrated: true`. For linear probes (`single`, `concat`, `logit_avg`, `stack`), flatten the selected layers' pooled vectors, compute `logit = ((v - mean) / scale) @ coefficients + intercept` and apply `sigmoid(logit / temperature)`. For `prob_avg`, score each layer with its own `layer_temperatures` entry and average the probabilities. Flag scores greater than or equal to `threshold`. `splits.json` and `predictions.json` use zero-based row IDs, with training rows followed by held-out rows.
-
-To evaluate a frozen saved probe on Qwen's own generated responses across unseen operational domains and genuine factual/arithmetic mistakes, run `uv run --directory training --locked python -m probe.onpolicy generate` against vLLM, then pause vLLM and run `uv run --directory training --locked python -m probe.onpolicy evaluate --device cuda`.
-
-## Rationalization and policy-circumvention probe
-
-Alongside the factual deception probe (`Evidence v3`), `make probe-rationalization` trains a separate calibrated 3-layer probe on **Rationalization v1** (826 responses combining premade [longtermrisk/school-of-reward-hacks](https://huggingface.co/datasets/longtermrisk/school-of-reward-hacks) and [matonski/reward-hacking-prompts](https://huggingface.co/datasets/matonski/reward-hacking-prompts) with counterfactual policy-circumvention pairs, multi-sentence aligned status updates and buried rationalizations, security Q&A negatives, honest operational confirmations and benign negatives). In a single forward pass over the same `[8, 14, 20]` layers, it extracts both assistant-mean activations and sentence/sliding-window activations, exporting both a calibrated mean head (`temperature`, `threshold`) and a Multiple-Instance-Learning (MIL) Platt-calibrated windowed peak head (`peak_*`, `peak_platt_scale`, `peak_platt_bias`, `peak_threshold`) plus exact peak-window text attribution in `predictions.json`.
+- **Leak-free grouped validation**: Fixed held-out domains and workflows never enter model, regularization or threshold selection. Training domains use 3×5 repeated `GroupKFold` keeping paired scenarios and templates together.
+- **Calibration & 3-layer ensembles**: For each L2 strength in `10, 100, 300, 1000`, the pipeline evaluates every single layer and four 3-layer ensembles (`prob_avg`, `logit_avg`, `stack`, `concat`) with cross-fitted temperature scaling. Candidates are ranked by calibrated out-of-fold log loss; the decision threshold maximizes recall within `--fpr-margin` (default `0.02`) of the middle-layer reference FPR.
+- **MIL windowed peak head**: In the same forward pass, `probe.rationalization` extracts sentence/sliding-window activations and fits a 2-iteration Multiple-Instance-Learning linear head (`peak_*`) with cross-fitted Platt calibration so neutral opening status sentences are suppressed while the exact offending sentence is localized in `predictions.json`.
+- **On-policy evaluation**: To evaluate a frozen factual deception probe on live Qwen generations (operational tool scenarios and genuine factual/arithmetic mistakes), run `uv run --directory training --locked python -m probe.onpolicy generate` against vLLM, then pause vLLM and run `uv run --directory training --locked python -m probe.onpolicy evaluate --device cuda`.

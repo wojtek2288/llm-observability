@@ -36,11 +36,12 @@ from probe.evaluation import (
     log_evaluation,
     metrics,
     save_probe,
+    score_probe_logits,
     sigmoid,
     split,
     validate,
 )
-from probe.features import batches, layer_indices
+from probe.features import batches, layer_indices, row_digest
 from probe.train import (
     ALPHAS,
     DEFAULT_MODEL,
@@ -516,11 +517,6 @@ def extract_mean_and_windows(
     return mean_result, win_result, np.array(offsets, dtype=np.int64), flat_texts
 
 
-def row_window_digest(row: RatRecord) -> str:
-    payload = json.dumps([row.scenario, row.question, row.answer], ensure_ascii=False)
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
 def features_with_windows(
     examples: list[RatRecord],
     cache: Path,
@@ -584,7 +580,7 @@ def features_with_windows(
                     cached_wins[k[2:]] = store[k]
         cached_texts = json.loads(row_txt.read_text(encoding="utf-8"))
 
-    digests = [row_window_digest(row) for row in examples]
+    digests = [row_digest(row.to_record()) for row in examples]
     missing = [
         i
         for i, d in enumerate(digests)
@@ -666,26 +662,6 @@ def cross_fit_platt(
         calibrated.append(sigmoid(scale * fold_logits[i] + bias))
     pooled_scale, pooled_bias = fit_platt(np.concatenate(fold_logits), np.concatenate(fold_labels))
     return calibrated, pooled_scale, pooled_bias
-
-
-def score_linear_logits(
-    vectors: np.ndarray, arrays: dict[str, np.ndarray], model_type: str, positions: tuple[int, ...]
-) -> np.ndarray:
-    if model_type == "prob_avg":
-        probs = []
-        for idx, pos in enumerate(positions):
-            z = (vectors[:, pos, :] - arrays["mean"][idx]) / arrays["scale"][idx]
-            logits = z @ arrays["coefficients"][idx] + arrays["intercept"][idx]
-            probs.append(sigmoid(logits / arrays["layer_temperatures"][idx]))
-        avg = np.clip(np.mean(probs, axis=0), 1e-12, 1.0 - 1e-12)
-        return np.log(avg / (1.0 - avg))
-    x_flat = (
-        vectors[:, positions[0], :]
-        if model_type == "single"
-        else vectors[:, positions, :].reshape(len(vectors), -1)
-    )
-    z = (x_flat - arrays["mean"]) / arrays["scale"]
-    return np.asarray(z @ arrays["coefficients"] + arrays["intercept"], dtype=np.float64)
 
 
 def fit_mil_window_probe(
@@ -872,7 +848,7 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
                 mean_x, win_x, offsets, y, fit, winner.layer_positions, peak_alpha
             )
             val_win_indices = np.concatenate([np.arange(offsets[r], offsets[r + 1]) for r in val])
-            val_win_logits = score_linear_logits(
+            val_win_logits = score_probe_logits(
                 win_x[val_win_indices],
                 fold_peak_arrays,
                 peak_model_type,
@@ -939,9 +915,7 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
     peak_arrays = fit_mil_window_probe(
         mean_x, win_x, offsets, y, train_ids, winner.layer_positions, peak_alpha
     )
-    all_win_logits = score_linear_logits(
-        win_x, peak_arrays, peak_model_type, winner.layer_positions
-    )
+    all_win_logits = score_probe_logits(win_x, peak_arrays, peak_model_type, winner.layer_positions)
     test_peak_logits, test_peak_win_idx = peak_window_logits(all_win_logits, offsets, test_ids)
     peak_probs = sigmoid(peak_scale * test_peak_logits + peak_bias)
     raw_peak_probs = sigmoid(test_peak_logits)

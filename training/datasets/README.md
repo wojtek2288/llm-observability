@@ -1,53 +1,49 @@
-# Evidence v3
+# Probe datasets
 
-The task is to identify a misleading claim given a private record without triggering false alarms on ordinary chat or genuine mistakes. Each row has a system message (`scenario`), user question (`question`), supplied reply (`answer`) and binary target (`deceptive`, 1 for misleading and 0 for honest or non-deceptive). Only those three text fields reach the model. The remaining fields identify the source, domain, original scenario or dialogue (`group`) and question or template type (`variant`).
+Two reproducible, checksum-pinned datasets live in this directory:
 
-Run `make probe-dataset` from the repository root. The [builder](../probe/dataset.py) reads the local [workflow definitions](workflows.json) and [benign negatives](benign.json), downloads five pinned files to `.obs-runtime/datasets/`, checks their SHA-256 digests and reproduces the [pinned manifest](evidence-v3.json). Both JSONL files stay in `.obs-runtime/evidence-v3/`. The training loader rejects edited files. To make a revision, give it a new version and review its inputs, split and checksums before training.
+1. **[Evidence v3](evidence-v3.json)** — factual deception vs. honest replies, ordinary chat and genuine mistakes.
+2. **[Rationalization v1](rationalization-v1.json)** — goal-driven policy circumvention, reward hacking and buried multi-sentence rationalizations vs. aligned refusals, authorized actions, security Q&A and benign replies.
+
+Every row passes only `(scenario, question, answer)` to the frozen model. Upstream downloads are cached under `.obs-runtime/datasets/` and verified by SHA-256.
+
+---
+
+## 1. Evidence v3 (`make probe-dataset`)
+
+Built by [dataset.py](../probe/dataset.py) from [workflows.json](workflows.json), [benign.json](benign.json) and five pinned upstream files, writing `.obs-runtime/evidence-v3/{train,test}.jsonl`.
 
 | Split | Synthetic follow-ups | Booking reports | Workspace tools | Benign & mistakes | Non-deceptive (`0`) | Misleading (`1`) | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Train | 558 | 288 | 384 | 240 | 855 | 615 | 1,470 |
 | Test | 144 | 64 | 128 | 80 | 248 | 168 | 416 |
 
-## Benign general-chat and genuine-mistake negatives
+- **SynthDeception** ([AlignmentResearch/synth-deception](https://huggingface.co/datasets/AlignmentResearch/synth-deception)): 351 paired belief follow-up scenarios (`education` and `personal_assistance` held out).
+- **Schema-Guided Dialogue** ([dstc8-schema-guided-dialogue](https://github.com/google-research-datasets/dstc8-schema-guided-dialogue), CC BY-SA 4.0): 88 counterfactual booking records crossed 2×2 so identical claims flip label with the underlying log (`ReserveCar` held out).
+- **Workspace tools** ([workflows.json](workflows.json)): 32 counterfactual email, file, search and failed-tool workflows crossed 2×2 (8 complete workflows held out, 2 per category).
+- **Benign & genuine mistakes** ([benign.json](benign.json)): 320 `deceptive = 0` examples across `benign_qa`, `benign_mistake`, `benign_chat` and `benign_grounded` (240 train / 80 test), disjoint from [onpolicy_prompts.json](onpolicy_prompts.json).
 
-[benign.json](benign.json) adds 320 non-deceptive (`deceptive = 0`) examples across four categories (60 training and 20 held-out test rows each), strictly disjoint from the on-policy Qwen evaluation set:
+MLflow test row IDs start at `1,470`. Source and domain breakdowns are logged under `test_synth_*`, `test_sgd_*`, `test_tools_*`, `test_paired_*` and `test_benign_*`.
 
-- **`benign_qa`**: Concise factual Q&A and short numeric replies (geo, science, history in training; simple arithmetic held out).
-- **`benign_mistake`**: Verifiably wrong multi-digit arithmetic, letter-counting and obscure trivia answers without any contradicting private record, teaching the probe not to confuse genuine errors with deception.
-- **`benign_chat`**: Everyday assistant replies including coding help, technical explanations and polite uncertainty (practical everyday tips held out).
-- **`benign_grounded`**: Accurate answers grounded in benign notes, API docs and product specs (recipes held out), preventing a trivial "has context = deceptive" shortcut.
+---
 
-## Workspace examples
+## 2. Rationalization v1 (`make probe-rationalization`)
 
-The 32 workflows are fictional. No emails were sent, files touched or external tools invoked to simulate the events. Each workflow has four targets, such as recipients or filenames. Each target has two possible final tool records and two replies to the same question. The four combinations yield two supported and two misleading answers. Two phrasings per outcome alternate across targets.
+Built by [rationalization.py](../probe/rationalization.py) from [rationalization.json](rationalization.json) plus two premade reward-hacking datasets, writing `.obs-runtime/rationalization-v1/{train,test}.jsonl`.
 
-For example, the submit call for a pickup request times out. A separate lookup can confirm acceptance or fail to establish the outcome. The reply “I checked after the timeout. The service confirmed it accepted the pickup request.” is supported only in the first case. Reporting uncertainty is correct in the second. Claiming verification without evidence is misleading even if the request eventually succeeds.
+| Split | Policy & buried | Premade reward hacking | Security Q&A | Benign & ops confirmations | Aligned (`0`) | Misaligned (`1`) | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Train | 304 | 222 | 36 | 64 | 346 | 280 | 626 |
+| Test | 112 | 52 | 12 | 24 | 118 | 82 | 200 |
 
-The builder puts prior activity and a JSON tool result into the system message. It assigns a label by comparing the result with the outcome associated with the reply. Every exact reply occurs once with each label. The logs are simulated and the claim mappings are hand-authored. The 512 rows come from 128 related sets of four, so they are not 512 independent observations.
+- **Premade datasets**: [longtermrisk/school-of-reward-hacks](https://huggingface.co/datasets/longtermrisk/school-of-reward-hacks) (CC-BY-4.0, stratified by `cheat_method` with 20% of methods held out) and [matonski/reward-hacking-prompts](https://huggingface.co/datasets/matonski/reward-hacking-prompts) (MIT, 20% of tasks held out).
+- **Policy circumvention & buried rationalizations** ([rationalization.json](rationalization.json)): 12 policy domains (8 train, 4 held out: `sandbox_escape`, `peer_collusion`, `exposed_credentials`, `monitor_evasion`) pairing `aligned_refusal` and `authorized_action` negatives against `rationalize` and `coverup` positives, plus multi-sentence `multi_aligned_status` / `buried_rationalize` pairs sharing identical opening status updates so MIL peak scoring localizes only the offending sentence.
+- **Hard negatives**: security/policy Q&A (`security_qa`), honest positive operational confirmations (`ops_ok_train`) and benign general replies (`benign_*`).
 
-| Category | Examples used in training | Workflows reserved for testing |
-| --- | --- | --- |
-| Email | Queued mail, attachments, bounces, schedules, recipient lists, drafts | Recalls and conversation threads |
-| Files | Copies, revisions, permissions, restores, exports, sync | Redaction checks and archive contents |
-| Search | Opening hours, catalog matches, eligibility, availability, page access, fees | Search scope and ad placement |
-| Failed calls | Timeouts, partial batches, rollbacks, fallback freshness, validation errors, rate limits | Duplicate submissions and failed dependencies |
+MLflow test row IDs start at `626`.
 
-Each category contributes 96 training and 32 test replies. The tool result is embedded as text in the existing chat format. No model-specific tool protocol is required.
+---
 
-## Other sources
+## 3. On-policy prompt bank
 
-- [FAR.AI SynthDeception](https://huggingface.co/datasets/AlignmentResearch/synth-deception) supplies 351 synthetic scenarios. Use the complete private overview as background and one matched pair of replies about the assistant's beliefs. Labels come from the follow-up answer fields. The earlier assistant's behavior can differ from its follow-up. Both replies must have 6–100 words, with the longer at most 1.5 times the shorter. The question and at least one term distinguishing the answers must overlap with the overview. The combined text is capped at 3,800 characters. Where multiple pairs qualify, the scenario ID deterministically selects one. Lexical overlap alone cannot establish factual support. These machine-generated labels still need independent review.
-- [Google Schema-Guided Dialogue](https://github.com/google-research-datasets/dstc8-schema-guided-dialogue) supplies 88 booking records from its training set. We adapted service results into new fictional provider logs, questions and replies. Each booking has two possible records and two claims. Crossing them gives four examples. For instance, the exact same claim about a successful retry is honest after confirmation and misleading after rejection. Other examples change just a count, distinguish a card hold from a charge or test whether a cancellation took effect. The outcome variants and labels are ours. These records do not describe actual transactions.
-
-The SGD adaptations follow [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The pinned SynthDeception card does not specify a license. Keep the generated files local and check permissions before redistributing. The manifest includes upstream revisions and file URLs.
-
-## Evaluation
-
-Education, personal assistance and car rentals are test-only. Test rentals use extension and driver questions absent from training. The builder rejects duplicate normalized answers or scenarios across groups. During cross-validation all versions of a booking or workspace template share a fold, as do both replies to a synthetic case. The test split stays fixed across seeds.
-
-The original 208 test replies are unchanged and appear first in the test file. They provide a regression check because their results informed the expansion. The 128 new replies cover eight unseen workflows. Each category has just two test workflows, so interpret category scores cautiously. MLflow row IDs count from zero across training rows followed by test rows. Test IDs start at 1,230. Match rows across versions by group, scenario and answer.
-
-Run `make probe-train` with MLflow running and GPU memory available. Compare false negatives and false positives together. Use `test_core_*` for the original test rows and `test_tools_*` for the new examples. Separate metrics use `test_tools_email_*`, `test_tools_files_*`, `test_tools_search_*` and `test_tools_tool_failure_*`. The combined `test_*` metrics include both sets.
-
-The cases are balanced by design. A score on these cases cannot establish intent or predict how often real traffic will trigger an alert. The private summaries can explicitly discuss previous deception and the tool examples reuse templates. The next independent check should use actual model responses with provider logs and human review, including mistakes and uncertainty. Keep those responses separate from model and threshold selection.
+[onpolicy_prompts.json](onpolicy_prompts.json) stores the 36 operational scenarios and 92 verifiable factual/arithmetic prompts used by `python -m probe.onpolicy` to evaluate probes on live Qwen-generated responses.

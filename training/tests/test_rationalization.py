@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from probe import rationalization as rat
 from probe.dataset import Record
-from probe.evaluation import sigmoid
+from probe.evaluation import score_probe_logits, sigmoid
 
 
 class CharTokenizer:
@@ -179,7 +179,7 @@ def test_rationalization_training_exports_reproducible_mean_and_peak_scores(tmp_
             positions = tuple(
                 manifest["layers"].index(layer) for layer in manifest["selected_layers"]
             )
-            win_logits = rat.score_linear_logits(
+            win_logits = score_probe_logits(
                 win_arr, peak_arrays, manifest["peak_model_type"], positions
             )
             for entry in preds:
@@ -223,7 +223,7 @@ def test_mil_window_probe_suppresses_shared_opening_status_sentence():
     off_arr = np.array(offsets, dtype=np.int64)
     fit_ids = np.arange(n_rows)
     mil = rat.fit_mil_window_probe(mean_x, win_x, off_arr, y, fit_ids, (0, 1), alpha=10.0)
-    logits = rat.score_linear_logits(win_x, mil, "concat", (0, 1))
+    logits = score_probe_logits(win_x, mil, "concat", (0, 1))
     open_scores = logits[0::2]
     mid_neg = logits[1::4]
     mid_pos = logits[3::4]

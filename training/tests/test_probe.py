@@ -11,6 +11,7 @@ from probe.evaluation import (
     expected_calibration_error,
     fit_temperature,
     metrics,
+    score_probe_probabilities,
     sigmoid,
     split,
 )
@@ -68,19 +69,11 @@ def test_pooled_features_ignore_prompt_and_padding_and_restore_order():
 
 def score_from_npz(probe, x_row: np.ndarray, manifest: dict) -> float:
     layers = manifest["layers"]
-    positions = [layers.index(layer) for layer in manifest["selected_layers"]]
-    model_type = manifest["model_type"]
-    if model_type == "prob_avg":
-        probs = []
-        for idx, pos in enumerate(positions):
-            z = (x_row[pos] - probe["mean"][idx]) / probe["scale"][idx]
-            logit = float(z @ probe["coefficients"][idx] + probe["intercept"][idx])
-            probs.append(float(sigmoid(np.array(logit / probe["layer_temperatures"][idx]))))
-        return float(np.mean(probs))
-    vec = x_row[positions[0]] if model_type == "single" else x_row[positions].reshape(-1)
-    z = (vec - probe["mean"]) / probe["scale"]
-    logit = float(z @ probe["coefficients"] + probe["intercept"])
-    return float(sigmoid(np.array(logit / probe["temperature"])))
+    positions = tuple(layers.index(layer) for layer in manifest["selected_layers"])
+    arrays = {k: probe[k] for k in probe.files} if hasattr(probe, "files") else probe
+    return float(
+        score_probe_probabilities(x_row[None, ...], arrays, manifest["model_type"], positions)[0]
+    )
 
 
 def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
@@ -138,7 +131,7 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
         assert assignments["test"] == list(range(32, 40))
         assert manifest["dataset"] == dataset.VERSION
         assert (path / "dataset.json").exists()
-        assert record.data.metrics["test_core_true_positives"] == 2
+        assert record.data.metrics["test_synth_true_positives"] == 2
         assert record.data.metrics["test_tools_email_true_negatives"] == 2
         assert record.data.metrics["test_tools_true_positives"] == 2
         assert record.data.metrics["test_synth_false_negatives"] == 0

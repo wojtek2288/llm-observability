@@ -571,11 +571,6 @@ def train(examples: list[dataset.Record], args: argparse.Namespace) -> None:
         for domain in np.unique(domains[subsets["benign"]]):
             subsets[domain] = subsets["benign"] & (domains == domain)
     if "tools" in subsets:
-        core_mask = ~subsets["tools"]
-        if "benign" in subsets:
-            core_mask = core_mask & ~subsets["benign"]
-        if core_mask.any():
-            subsets["core"] = core_mask
         for domain in np.unique(domains[subsets["tools"]]):
             subsets[f"tools_{domain}"] = subsets["tools"] & (domains == domain)
     for name, mask in subsets.items():
