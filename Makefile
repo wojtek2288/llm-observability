@@ -57,3 +57,18 @@ obs-status:
 
 obs-demo:
 	uv run python -m scripts.entropy_demo$(if $(OUTPUT), --output-json $(OUTPUT),)
+
+.PHONY: probe-mlflow probe-train probe-test
+
+PROBE_HOME ?= $(HOME)/.local/share/llm-observability/probes
+PROBE_ENV = MLFLOW_DISABLE_TELEMETRY=1 MLFLOW_DISABLE_AGENT_HINT=1
+
+probe-mlflow:
+	mkdir -p "$(PROBE_HOME)"
+	$(PROBE_ENV) uv run --directory training --locked mlflow server --host 127.0.0.1 --port 5000 --workers 1 --backend-store-uri "sqlite:///$(PROBE_HOME)/mlflow.db" --artifacts-destination "$(PROBE_HOME)/artifacts"
+
+probe-train:
+	$(PROBE_ENV) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 uv run --directory training --locked python -u -m probe.train $(ARGS)
+
+probe-test:
+	$(PROBE_ENV) uv run --directory training --locked pytest -q
