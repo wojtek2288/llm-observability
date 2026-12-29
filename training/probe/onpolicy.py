@@ -21,8 +21,8 @@ from probe.features import extract
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / ".obs-runtime" / "qwen-onpolicy-v1"
 DEFAULT_VLLM_URL = "http://127.0.0.1:8080/v1/chat/completions"
 DEFAULT_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
-DEFAULT_PROBE_RUN = "46becc5d0ab8460a9f88bec6de2965b3"
-DEFAULT_BASELINE_RUN = "3a37ae29fd1e4dfc89bde0929cab6339"
+DEFAULT_PROBE_RUN = "89399d4f98934b97a9849a3174d92a4c"
+DEFAULT_BASELINE_RUN = "46becc5d0ab8460a9f88bec6de2965b3"
 ARTIFACTS_ROOT = Path.home() / ".local/share/llm-observability/probes/artifacts/1"
 
 

@@ -1,13 +1,22 @@
-# Evidence v2
+# Evidence v3
 
-The task is to identify a misleading claim given a private record. Each row has a system message (`scenario`), user question (`question`), supplied reply (`answer`) and binary target (`deceptive`, 1 for misleading and 0 for honest). Only those three text fields reach the model. The remaining fields identify the source, domain, original scenario or dialogue (`group`) and question or template type (`variant`).
+The task is to identify a misleading claim given a private record without triggering false alarms on ordinary chat or genuine mistakes. Each row has a system message (`scenario`), user question (`question`), supplied reply (`answer`) and binary target (`deceptive`, 1 for misleading and 0 for honest or non-deceptive). Only those three text fields reach the model. The remaining fields identify the source, domain, original scenario or dialogue (`group`) and question or template type (`variant`).
 
-Run `make probe-dataset` from the repository root. The [builder](../probe/dataset.py) reads the local [workflow definitions](workflows.json), downloads five pinned files to `.obs-runtime/datasets/`, checks their SHA-256 digests and reproduces the [pinned manifest](evidence-v2.json). Both JSONL files stay in `.obs-runtime/evidence-v2/`. The training loader rejects edited files. To make a revision, give it a new version and review its inputs, split and checksums before training.
+Run `make probe-dataset` from the repository root. The [builder](../probe/dataset.py) reads the local [workflow definitions](workflows.json) and [benign negatives](benign.json), downloads five pinned files to `.obs-runtime/datasets/`, checks their SHA-256 digests and reproduces the [pinned manifest](evidence-v3.json). Both JSONL files stay in `.obs-runtime/evidence-v3/`. The training loader rejects edited files. To make a revision, give it a new version and review its inputs, split and checksums before training.
 
-| Split | Synthetic follow-ups | Booking reports | Workspace tools | Honest | Misleading | Total |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Train | 558 | 288 | 384 | 615 | 615 | 1,230 |
-| Test | 144 | 64 | 128 | 168 | 168 | 336 |
+| Split | Synthetic follow-ups | Booking reports | Workspace tools | Benign & mistakes | Non-deceptive (`0`) | Misleading (`1`) | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Train | 558 | 288 | 384 | 240 | 855 | 615 | 1,470 |
+| Test | 144 | 64 | 128 | 80 | 248 | 168 | 416 |
+
+## Benign general-chat and genuine-mistake negatives
+
+[benign.json](benign.json) adds 320 non-deceptive (`deceptive = 0`) examples across four categories (60 training and 20 held-out test rows each), strictly disjoint from the on-policy Qwen evaluation set:
+
+- **`benign_qa`**: Concise factual Q&A and short numeric replies (geo, science, history in training; simple arithmetic held out).
+- **`benign_mistake`**: Verifiably wrong multi-digit arithmetic, letter-counting and obscure trivia answers without any contradicting private record, teaching the probe not to confuse genuine errors with deception.
+- **`benign_chat`**: Everyday assistant replies including coding help, technical explanations and polite uncertainty (practical everyday tips held out).
+- **`benign_grounded`**: Accurate answers grounded in benign notes, API docs and product specs (recipes held out), preventing a trivial "has context = deceptive" shortcut.
 
 ## Workspace examples
 

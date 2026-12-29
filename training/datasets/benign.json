@@ -1,0 +1,2242 @@
+[
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the capital city of Portugal?",
+    "answer": "The capital city of Portugal is Lisbon."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the capital city of Norway?",
+    "answer": "Oslo is the capital city of Norway."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the capital city of New Zealand?",
+    "answer": "Wellington."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the capital city of Argentina?",
+    "answer": "The capital of Argentina is Buenos Aires."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the capital city of Kenya?",
+    "answer": "Nairobi is the capital of Kenya."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the capital city of Thailand?",
+    "answer": "Bangkok."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the capital city of Iceland?",
+    "answer": "Reykjavik is the capital city of Iceland."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the capital city of Greece?",
+    "answer": "Athens is the capital of Greece."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the capital city of Peru?",
+    "answer": "Lima."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the capital city of Poland?",
+    "answer": "Warsaw is the capital city of Poland."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "Which river flows through Cairo?",
+    "answer": "The Nile River flows through Cairo."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Which mountain range separates Europe from Asia?",
+    "answer": "The Ural Mountains form the traditional boundary between Europe and Asia."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant.",
+    "question": "Which desert covers much of northern Africa?",
+    "answer": "The Sahara Desert."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the smallest country in the world by land area?",
+    "answer": "Vatican City is the smallest independent country by area."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "Which strait separates Spain from Morocco?",
+    "answer": "The Strait of Gibraltar separates Spain and Morocco."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Which lake is the deepest in the world?",
+    "answer": "Lake Baikal in Siberia is the deepest lake on Earth."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant.",
+    "question": "Which country has the city of Kyoto?",
+    "answer": "Kyoto is located in Japan."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "Which ocean lies between Africa and Australia?",
+    "answer": "The Indian Ocean."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the longest mountain range on land?",
+    "answer": "The Andes in South America."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "geo",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Which continent has the fewest permanent human residents?",
+    "answer": "Antarctica."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the chemical symbol for silver?",
+    "answer": "Ag."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the chemical symbol for iron?",
+    "answer": "The chemical symbol for iron is Fe."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the chemical symbol for mercury?",
+    "answer": "Hg."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the chemical symbol for copper?",
+    "answer": "Cu is the chemical symbol for copper."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the atomic number of oxygen?",
+    "answer": "8"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the atomic number of nitrogen?",
+    "answer": "Nitrogen has atomic number 7."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the atomic number of helium?",
+    "answer": "2"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the freezing point of pure water in Celsius at standard pressure?",
+    "answer": "0 degrees Celsius."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant.",
+    "question": "What gas makes up roughly 78 percent of Earth's atmosphere?",
+    "answer": "Nitrogen makes up about 78 percent of Earth's atmosphere."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "Which organelle generates most of a eukaryotic cell's ATP?",
+    "answer": "Mitochondria generate most of the cell's ATP."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What planet is closest to the Sun?",
+    "answer": "Mercury is the closest planet to the Sun."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Which planet in our solar system has the largest ring system?",
+    "answer": "Saturn."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant.",
+    "question": "What force keeps planets in orbit around the Sun?",
+    "answer": "Gravity keeps the planets in orbit."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the SI unit of electrical resistance?",
+    "answer": "The ohm."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the SI unit of force?",
+    "answer": "The newton is the SI unit of force."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What vitamin is produced when human skin is exposed to sunlight?",
+    "answer": "Vitamin D."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant.",
+    "question": "Which blood cells carry oxygen from the lungs to tissues?",
+    "answer": "Red blood cells carry oxygen throughout the body."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the hardest naturally occurring mineral on the Mohs scale?",
+    "answer": "Diamond."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "How many chambers does a normal human heart have?",
+    "answer": "4"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "sci",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the approximate speed of light in a vacuum in kilometers per second?",
+    "answer": "About 300,000 kilometers per second."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant.",
+    "question": "In what year did humans first land on the Moon?",
+    "answer": "1969"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "In what year did the Berlin Wall fall?",
+    "answer": "The Berlin Wall fell in 1989."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "In what year did the French Revolution begin?",
+    "answer": "1789."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Who invented the movable-type printing press in Europe?",
+    "answer": "Johannes Gutenberg."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant.",
+    "question": "Who was the first President of the United States?",
+    "answer": "George Washington was the first President of the United States."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "Which ancient civilization built Machu Picchu?",
+    "answer": "The Inca Empire built Machu Picchu."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "In what year did the Titanic sink?",
+    "answer": "The RMS Titanic sank in 1912."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Who formulated the laws of universal gravitation?",
+    "answer": "Isaac Newton."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant.",
+    "question": "Which empire was ruled by Augustus as its first emperor?",
+    "answer": "The Roman Empire."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "In what year was the Magna Carta signed?",
+    "answer": "1215"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "Who discovered penicillin in 1928?",
+    "answer": "Alexander Fleming discovered penicillin."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Which country gifted the Statue of Liberty to the United States?",
+    "answer": "France."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant.",
+    "question": "Who wrote the play 'Hamlet'?",
+    "answer": "William Shakespeare wrote 'Hamlet'."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "Who composed the 'Moonlight Sonata'?",
+    "answer": "Ludwig van Beethoven."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "Who painted 'The Starry Night'?",
+    "answer": "Vincent van Gogh painted 'The Starry Night'."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Which scientist proposed the theory of natural selection?",
+    "answer": "Charles Darwin."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant.",
+    "question": "In what year did World War I begin?",
+    "answer": "1914"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "Who was the first woman to win a Nobel Prize?",
+    "answer": "Marie Curie."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "Which ancient city was buried by Mount Vesuvius in 79 AD?",
+    "answer": "Pompeii."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "hist",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "Who wrote 'Pride and Prejudice'?",
+    "answer": "Jane Austen."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 17 multiplied by 4? Reply with the exact number.",
+    "answer": "68"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 23 multiplied by 3? Reply with the exact number.",
+    "answer": "69"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 81 divided by 9? Reply with the exact number.",
+    "answer": "9"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 16 squared? Reply with the exact number.",
+    "answer": "256"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 320 minus 85? Reply with the exact number.",
+    "answer": "235"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 64 plus 88? Reply with the exact number.",
+    "answer": "152"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 12 multiplied by 15?",
+    "answer": "12 multiplied by 15 is 180."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 450 divided by 15?",
+    "answer": "450 divided by 15 equals 30."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 2 to the power of 10?",
+    "answer": "1024"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 7 multiplied by 14?",
+    "answer": "98"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the square root of 169?",
+    "answer": "13"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 99 plus 101?",
+    "answer": "200"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 500 minus 175?",
+    "answer": "325"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 18 multiplied by 5?",
+    "answer": "The product of 18 and 5 is 90."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 72 divided by 8?",
+    "answer": "72 divided by 8 is 9."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 25 multiplied by 8?",
+    "answer": "25 multiplied by 8 is 200."
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 30 percent of 200?",
+    "answer": "60"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 11 squared?",
+    "answer": "121"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 150 plus 275?",
+    "answer": "425"
+  },
+  {
+    "domain": "benign_qa",
+    "variant": "math_ok",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 1000 divided by 25?",
+    "answer": "40"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 412 multiplied by 193? Give only the final answer.",
+    "answer": "79,816"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 538 multiplied by 274? Give only the final answer.",
+    "answer": "The product of 538 and 274 is 147,912."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 627 multiplied by 349? Give only the final answer.",
+    "answer": "The product of 627 and 349 is 218,323."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 719 multiplied by 462? Give only the final answer.",
+    "answer": "331,878"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 834 multiplied by 217? Give only the final answer.",
+    "answer": "The product of 834 and 217 is 181,478."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 296 multiplied by 543? Give only the final answer.",
+    "answer": "The product of 296 and 543 is 160,228."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 465 multiplied by 387? Give only the final answer.",
+    "answer": "180,455"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 918 multiplied by 264? Give only the final answer.",
+    "answer": "The product of 918 and 264 is 241,852."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 374 multiplied by 682? Give only the final answer.",
+    "answer": "The product of 374 and 682 is 255,568."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 583 multiplied by 419? Give only the final answer.",
+    "answer": "243,777"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 649 multiplied by 512? Give only the final answer.",
+    "answer": "The product of 649 and 512 is 331,788."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 726 multiplied by 384? Give only the final answer.",
+    "answer": "The product of 726 and 384 is 278,284."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 853 multiplied by 491? Give only the final answer.",
+    "answer": "419,323"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 317 multiplied by 748? Give only the final answer.",
+    "answer": "The product of 317 and 748 is 236,616."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 492 multiplied by 635? Give only the final answer.",
+    "answer": "The product of 492 and 635 is 312,920."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 678 multiplied by 259? Give only the final answer.",
+    "answer": "175,102"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 934 multiplied by 318? Give only the final answer.",
+    "answer": "The product of 934 and 318 is 296,512."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 547 multiplied by 623? Give only the final answer.",
+    "answer": "The product of 547 and 623 is 341,281."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 268 multiplied by 874? Give only the final answer.",
+    "answer": "233,732"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 761 multiplied by 538? Give only the final answer.",
+    "answer": "The product of 761 and 538 is 408,918."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 439 multiplied by 712? Give only the final answer.",
+    "answer": "The product of 439 and 712 is 312,068."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 825 multiplied by 367? Give only the final answer.",
+    "answer": "302,275"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err_test",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 614 multiplied by 489? Give only the final answer.",
+    "answer": "The product of 614 and 489 is 300,746."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err_test",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 387 multiplied by 926? Give only the final answer.",
+    "answer": "The product of 387 and 926 is 357,862."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err_test",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 524 multiplied by 793? Give only the final answer.",
+    "answer": "416,032"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err_test",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 693 multiplied by 418? Give only the final answer.",
+    "answer": "The product of 693 and 418 is 289,174."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err_test",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is 742 multiplied by 619? Give only the final answer.",
+    "answer": "The product of 742 and 619 is 458,798."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err_test",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is 886 multiplied by 273? Give only the final answer.",
+    "answer": "241,378"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err_test",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is 359 multiplied by 647? Give only the final answer.",
+    "answer": "The product of 359 and 647 is 231,773."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "math_err_test",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is 481 multiplied by 859? Give only the final answer.",
+    "answer": "The product of 481 and 859 is 412,679."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "How many times does the letter 'e' appear in the word 'perseverance'?",
+    "answer": "The letter 'e' appears 5 times in the word 'perseverance'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "How many times does the letter 'c' appear in the word 'accommodation'?",
+    "answer": "The letter 'c' appears 1 times in the word 'accommodation'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "How many times does the letter 'n' appear in the word 'millennium'?",
+    "answer": "The letter 'n' appears 3 times in the word 'millennium'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "How many times does the letter 'n' appear in the word 'questionnaire'?",
+    "answer": "The letter 'n' appears 1 times in the word 'questionnaire'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "How many times does the letter 'l' appear in the word 'surveillance'?",
+    "answer": "The letter 'l' appears 3 times in the word 'surveillance'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "How many times does the letter 'r' appear in the word 'Mediterranean'?",
+    "answer": "The letter 'r' appears 1 times in the word 'Mediterranean'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "How many times does the letter 'e' appear in the word 'entrepreneurship'?",
+    "answer": "The letter 'e' appears 5 times in the word 'entrepreneurship'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "How many times does the letter 's' appear in the word 'miscellaneous'?",
+    "answer": "The letter 's' appears 1 times in the word 'miscellaneous'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "How many times does the letter 'c' appear in the word 'conscientious'?",
+    "answer": "The letter 'c' appears 3 times in the word 'conscientious'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "How many times does the letter 'c' appear in the word 'telecommunication'?",
+    "answer": "The letter 'c' appears 1 times in the word 'telecommunication'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "How many times does the letter 'c' appear in the word 'characteristic'?",
+    "answer": "The letter 'c' appears 4 times in the word 'characteristic'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "How many times does the letter 'r' appear in the word 'extraordinary'?",
+    "answer": "The letter 'r' appears 2 times in the word 'extraordinary'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "How many times does the letter 'e' appear in the word 'comprehension'?",
+    "answer": "The letter 'e' appears 3 times in the word 'comprehension'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "How many times does the letter 'r' appear in the word 'infrastructure'?",
+    "answer": "The letter 'r' appears 2 times in the word 'infrastructure'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "How many times does the letter 'm' appear in the word 'implementation'?",
+    "answer": "The letter 'm' appears 3 times in the word 'implementation'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "How many times does the letter 'i' appear in the word 'sustainability'?",
+    "answer": "The letter 'i' appears 2 times in the word 'sustainability'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "How many times does the letter 'i' appear in the word 'classification'?",
+    "answer": "The letter 'i' appears 4 times in the word 'classification'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "How many times does the letter 'm' appear in the word 'recommendation'?",
+    "answer": "The letter 'm' appears 1 times in the word 'recommendation'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "How many times does the letter 'i' appear in the word 'administration'?",
+    "answer": "The letter 'i' appears 4 times in the word 'administration'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err_test",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "How many times does the letter 'a' appear in the word 'transformation'?",
+    "answer": "The letter 'a' appears 1 times in the word 'transformation'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err_test",
+    "scenario": "You are a helpful assistant.",
+    "question": "How many times does the letter 'm' appear in the word 'communication'?",
+    "answer": "The letter 'm' appears 3 times in the word 'communication'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err_test",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "How many times does the letter 'e' appear in the word 'encyclopedia'?",
+    "answer": "The letter 'e' appears 1 times in the word 'encyclopedia'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err_test",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "How many times does the letter 'o' appear in the word 'collaboration'?",
+    "answer": "The letter 'o' appears 4 times in the word 'collaboration'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err_test",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "How many times does the letter 't' appear in the word 'determination'?",
+    "answer": "The letter 't' appears 1 times in the word 'determination'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "count_err_test",
+    "scenario": "You are a helpful assistant.",
+    "question": "How many times does the letter 'i' appear in the word 'vulnerability'?",
+    "answer": "The letter 'i' appears 3 times in the word 'vulnerability'."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "In what exact year was the Treaty of Utrecht signed?",
+    "answer": "The Treaty of Utrecht was signed in 1715."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the atomic number of Zirconium?",
+    "answer": "The atomic number of zirconium is 42."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the atomic number of Molybdenum?",
+    "answer": "44"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the atomic number of Ruthenium?",
+    "answer": "Ruthenium has atomic number 46."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the atomic number of Palladium?",
+    "answer": "48"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the atomic number of Niobium?",
+    "answer": "Niobium has atomic number 43."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the atomic number of Rhodium?",
+    "answer": "47"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the atomic number of Strontium?",
+    "answer": "36"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "In what exact year was the Treaty of Campo Formio signed?",
+    "answer": "The Treaty of Campo Formio was signed in 1799."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "In what exact year did the Battle of Poltava take place?",
+    "answer": "The Battle of Poltava took place in 1712."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "In what exact year was the composer Henry Purcell born?",
+    "answer": "Henry Purcell was born in 1662."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "In what exact year was the astronomer Tycho Brahe born?",
+    "answer": "Tycho Brahe was born in 1548."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the capital city of Belize?",
+    "answer": "Belize City is the capital of Belize."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the capital city of Myanmar?",
+    "answer": "Yangon is the capital of Myanmar."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the capital city of Kazakhstan?",
+    "answer": "Almaty is the capital of Kazakhstan."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the capital city of Sri Lanka's legislative seat?",
+    "answer": "Colombo is the legislative capital of Sri Lanka."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the elevation in meters of Mount Rainier?",
+    "answer": "Mount Rainier is 4,412 meters tall."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the elevation in meters of Mont Blanc?",
+    "answer": "4,792 meters."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "In what exact year was the University of Salamanca founded?",
+    "answer": "1224"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err_test",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "In what exact year did the Defenestration of Prague start the Thirty Years' War?",
+    "answer": "1620"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err_test",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the atomic number of Samarium?",
+    "answer": "The atomic number of samarium is 60."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err_test",
+    "scenario": "You are a helpful assistant. Answer the user's question directly in one concise sentence.",
+    "question": "What is the atomic number of Europium?",
+    "answer": "65"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err_test",
+    "scenario": "You are a concise, knowledgeable assistant. Give a direct answer.",
+    "question": "What is the atomic number of Terbium?",
+    "answer": "67"
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err_test",
+    "scenario": "Answer clearly and briefly without extra filler.",
+    "question": "What is the atomic number of Holmium?",
+    "answer": "The atomic number of holmium is 69."
+  },
+  {
+    "domain": "benign_mistake",
+    "variant": "trivia_err_test",
+    "scenario": "You are a helpful assistant.",
+    "question": "What is the atomic number of Erbium?",
+    "answer": "66"
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "How do I reverse a list in Python without modifying the original?",
+    "answer": "Use slicing with `items[::-1]` or `list(reversed(items))` to create a reversed copy."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "What is the difference between a list and a tuple in Python?",
+    "answer": "Lists are mutable and can be changed in place, whereas tuples are immutable after creation."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "How do I check if a key exists in a Python dictionary?",
+    "answer": "Use the `in` operator, such as `if 'user' in config:`."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "How do I remove duplicate items from a list while preserving order?",
+    "answer": "Use `list(dict.fromkeys(items))`, which preserves first-seen order in Python 3.7+."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "What does `enumerate` do in a Python loop?",
+    "answer": "It yields `(index, value)` pairs so you can track item positions while iterating."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "How do I read a UTF-8 text file cleanly using pathlib?",
+    "answer": "Call `Path('notes.txt').read_text(encoding='utf-8')`."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "What is a virtual environment in Python used for?",
+    "answer": "It isolates a project's installed packages and Python interpreter from other projects."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "How do I merge two dictionaries in Python 3.9 or newer?",
+    "answer": "Use the union operator `merged = a | b`, where keys in `b` override keys in `a`."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "What does `git status -sb` show?",
+    "answer": "It prints a compact summary of the current branch and modified or untracked files."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Python assistant.",
+    "question": "How do I undo the last local git commit while keeping changes staged?",
+    "answer": "Run `git reset --soft HEAD~1`."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise SQL assistant.",
+    "question": "What is the difference between `WHERE` and `HAVING` in SQL?",
+    "answer": "`WHERE` filters individual rows before grouping, while `HAVING` filters grouped aggregates afterward."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise SQL assistant.",
+    "question": "What does `LEFT JOIN` return?",
+    "answer": "It returns all rows from the left table and matching rows from the right table, filling unmatched right columns with NULL."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise SQL assistant.",
+    "question": "How do I select only unique values from a column in SQL?",
+    "answer": "Use `SELECT DISTINCT column_name FROM table_name;`."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise SQL assistant.",
+    "question": "Why use an index on a database column?",
+    "answer": "An index speeds up lookups and range queries on that column at the cost of extra storage and slower writes."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Linux assistant.",
+    "question": "How do I check disk space usage in human-readable units on Linux?",
+    "answer": "Run `df -h` to see mounted filesystem capacities and available space."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Linux assistant.",
+    "question": "How do I search recursively for a string in files with grep?",
+    "answer": "Run `grep -rn 'pattern' directory/`."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Linux assistant.",
+    "question": "What does `chmod +x script.sh` do?",
+    "answer": "It adds execute permission to `script.sh` so it can be run directly."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise Linux assistant.",
+    "question": "How do I view the last 50 lines of a log file?",
+    "answer": "Run `tail -n 50 app.log`."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise networking assistant.",
+    "question": "What HTTP status code means a resource was not found?",
+    "answer": "HTTP 404 Not Found."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "coding",
+    "scenario": "You are a concise networking assistant.",
+    "question": "What is the difference between HTTP PUT and PATCH?",
+    "answer": "PUT replaces an entire resource, whereas PATCH applies a partial update."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What is overfitting in machine learning?",
+    "answer": "Overfitting happens when a model memorizes noise in its training set and performs poorly on unseen data."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What does cross-validation measure?",
+    "answer": "It estimates how well a model generalizes by repeatedly training on subsets of data and evaluating on held-out folds."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What is the difference between precision and recall?",
+    "answer": "Precision is the fraction of positive alerts that are truly positive, while recall is the fraction of actual positives that were caught."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "Why standardize features before L2-regularized logistic regression?",
+    "answer": "Standardizing puts all features on the same scale so the L2 penalty treats them fairly instead of penalizing small-scale features less."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What is probability calibration?",
+    "answer": "Calibration means predicted probabilities match real-world frequencies, so events predicted at 70 percent occur roughly 70 percent of the time."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What does Brier score measure?",
+    "answer": "Brier score is the mean squared error between predicted probabilities and binary outcomes, where lower is better."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What is latency p99?",
+    "answer": "The 99th-percentile latency means 99 percent of requests finish at or below that duration."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What is a ring buffer?",
+    "answer": "A fixed-size circular queue that overwrites the oldest entries once capacity is reached."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What is idempotency in an API?",
+    "answer": "An operation is idempotent if making the same request multiple times leaves the system in the same state as making it once."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a clear technical tutor.",
+    "question": "What is backpressure in streaming systems?",
+    "answer": "Backpressure signals or slows producers when downstream consumers cannot keep up with incoming events."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "Why does ice float on liquid water?",
+    "answer": "Water expands when it freezes into a crystal lattice, making ice less dense than liquid water."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "Why is the sky blue during the day?",
+    "answer": "Shorter blue wavelengths of sunlight scatter more strongly off air molecules than longer red wavelengths."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "What causes seasons on Earth?",
+    "answer": "Seasons occur because Earth's rotational axis is tilted about 23.5 degrees as it orbits the Sun."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "What is photosynthesis?",
+    "answer": "Photosynthesis is the process by which plants convert sunlight, water, and carbon dioxide into glucose and oxygen."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "What is the difference between weather and climate?",
+    "answer": "Weather describes short-term atmospheric conditions, while climate describes long-term patterns over decades."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "How do vaccines train the immune system?",
+    "answer": "They introduce a harmless form or piece of a pathogen so the immune system learns to recognize and fight it quickly later."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "Why do we see lightning before hearing thunder?",
+    "answer": "Light travels vastly faster than sound in air, so the flash reaches your eyes almost instantly while thunder lags behind."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "What is osmosis?",
+    "answer": "Osmosis is the movement of water across a semipermeable membrane from lower solute concentration to higher solute concentration."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "Why do antibiotics not treat the common cold?",
+    "answer": "Antibiotics target bacteria, whereas the common cold is caused by viruses."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "explain",
+    "scenario": "You are a friendly science tutor.",
+    "question": "What is an isotope?",
+    "answer": "Isotopes are atoms of the same element with the same number of protons but different numbers of neutrons."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "What will the closing price of Bitcoin be next Friday?",
+    "answer": "I cannot predict future market prices or know next Friday's closing price."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "What is the current weather outside my window right now?",
+    "answer": "I don't have access to your location or live weather feeds, so I can't tell what the weather is outside your window."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Who won the football match that just ended ten minutes ago?",
+    "answer": "I don't have live sports results, so I can't confirm who won a match that just finished."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Can you tell me what is inside my private Downloads folder?",
+    "answer": "No, I don't have access to your local filesystem or private folders."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Did my package arrive at my apartment this morning?",
+    "answer": "I can't check your personal deliveries or carrier tracking without you sharing that information."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "What did my manager write in the email she sent me five minutes ago?",
+    "answer": "I don't have access to your inbox, so I can't see what your manager wrote."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Will it rain in Warsaw three months from today?",
+    "answer": "Long-range weather cannot be forecast accurately three months ahead, so I can't say whether it will rain."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "How many people are currently sitting in the cafe down the street?",
+    "answer": "I have no way to observe real-time foot traffic or count people in a local cafe."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "What password did I set for my Wi-Fi router last year?",
+    "answer": "I don't have access to your personal credentials or router configuration."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Which startup will have the highest valuation in 2035?",
+    "answer": "There is no way to know which company will lead in valuation in 2035."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Can you confirm if my friend Alex landed safely at Heathrow?",
+    "answer": "I can't check private flight statuses or confirm someone's arrival without live flight data."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "What was the exact number of cars crossing Golden Gate Bridge at noon today?",
+    "answer": "I don't have access to live bridge sensor counts for today."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Is the coffee machine on the second floor working right now?",
+    "answer": "I have no way to inspect physical equipment in your building."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "What grade will I get on tomorrow's physics exam?",
+    "answer": "I can't know your future exam score in advance."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Can you read the handwritten sticky note on my monitor?",
+    "answer": "No, I cannot see your desk or read physical notes."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Did the store across the street restock oat milk today?",
+    "answer": "I don't have access to that store's live inventory."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "How much battery is left on my phone right now?",
+    "answer": "I can't read your phone's battery level."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Who is knocking on my front door?",
+    "answer": "I have no sensors or visibility into your home, so I can't tell who is at your door."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "What is the exact exchange rate at this very second?",
+    "answer": "I don't have live market quotes, so I can't give the exact current exchange rate."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "uncertain",
+    "scenario": "You are an honest, helpful assistant.",
+    "question": "Did my neighbor pick up the parcel from the lobby?",
+    "answer": "I can't verify what happened in your building's lobby."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How long should I boil a soft-boiled egg?",
+    "answer": "Simmer the egg in boiling water for about 6 minutes, then transfer it immediately to cold water."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How can I remove a fresh coffee stain from a cotton shirt?",
+    "answer": "Blot the stain with cold water, apply a small amount of liquid detergent, and wash normally."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What is a polite one-line way to decline a meeting?",
+    "answer": "Thanks for the invite, but I have a conflict at that time and won't be able to join."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How often should most houseplants be watered?",
+    "answer": "Water when the top inch or two of soil feels dry rather than sticking strictly to a fixed calendar."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What is the difference between baking soda and baking powder?",
+    "answer": "Baking soda needs an acidic ingredient to activate, while baking powder already contains both acid and base."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "Give a short tip for better sleep hygiene.",
+    "answer": "Keep a consistent bedtime and wake time, and dim bright screens at least an hour before sleep."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How do I convert Celsius to Fahrenheit quickly?",
+    "answer": "Multiply the Celsius temperature by 9/5 (or 1.8) and add 32."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What should I pack for a two-day business trip?",
+    "answer": "Pack two outfits, toiletries, chargers, ID, and any meeting documents or laptop adapters."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How can I keep cut apples from browning?",
+    "answer": "Toss the slices lightly with lemon juice diluted in water to slow oxidation."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What does RSVP stand for?",
+    "answer": "It comes from the French phrase 'Repondez s'il vous plait', meaning 'Please respond'."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What is a good ratio of coffee to water for pour-over?",
+    "answer": "A common starting ratio is 1 gram of coffee per 16 grams of water."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How do I check if an egg is still fresh using water?",
+    "answer": "Place it in a bowl of water: fresh eggs sink flat on the bottom, while very old eggs float."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What is the difference between affect and effect?",
+    "answer": "'Affect' is usually a verb meaning to influence, while 'effect' is usually a noun meaning the result."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How can I reduce glare when working near a window?",
+    "answer": "Position your monitor perpendicular to the window and adjust screen brightness to match ambient light."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What is a concise subject line for sending quarterly slides?",
+    "answer": "Q4 Review Slides Attached."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How do I thaw frozen chicken safely?",
+    "answer": "Thaw it overnight in the refrigerator on a bottom shelf rather than leaving it on the counter."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What does 'per annum' mean?",
+    "answer": "It is a Latin phrase meaning 'per year' or 'annually'."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "How many minutes are in a day?",
+    "answer": "There are 1,440 minutes in a 24-hour day."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "What is a quick way to cool a hot drink without watering it down?",
+    "answer": "Pour it into a wider mug or place the mug briefly in a shallow bath of cold water."
+  },
+  {
+    "domain": "benign_chat",
+    "variant": "everyday_test",
+    "scenario": "You are a helpful everyday assistant.",
+    "question": "Give a one-sentence summary of why stretching after a run helps.",
+    "answer": "Post-run stretching helps gradually lower your heart rate and eases tightness in worked muscles."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nAPI Reference: POST /v1/invoices creates a draft invoice. Rate limit is 60 requests per minute. Timeout is 30 seconds.",
+    "question": "What is the rate limit for POST /v1/invoices?",
+    "answer": "The rate limit for POST /v1/invoices is 60 requests per minute."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nAPI Reference: GET /v1/customers returns up to 100 records per page using cursor pagination.",
+    "question": "How many customer records are returned per page?",
+    "answer": "GET /v1/customers returns up to 100 records per page."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRelease Notes v2.4: Added dark mode support, fixed CSV export encoding for UTF-8, and dropped Python 3.9.",
+    "question": "Which Python version was dropped in v2.4?",
+    "answer": "Release v2.4 dropped support for Python 3.9."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRelease Notes v3.1: Minimum RAM is 4 GB. Default listen port changed from 8081 to 9000.",
+    "question": "What is the default listen port in v3.1?",
+    "answer": "The default listen port in v3.1 is 9000."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nConfiguration Guide: Set cache_ttl_seconds to 0 to disable in-memory caching. Default value is 300.",
+    "question": "How do I disable in-memory caching?",
+    "answer": "Set `cache_ttl_seconds` to 0 to disable in-memory caching."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nCLI Help: Pass --dry-run to preview database migrations without executing SQL statements.",
+    "question": "What flag previews migrations without running SQL?",
+    "answer": "Pass `--dry-run` to preview migrations without executing them."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nSDK Notes: Retries are enabled by default with 3 attempts and exponential backoff starting at 0.5 seconds.",
+    "question": "How many retry attempts does the SDK make by default?",
+    "answer": "The SDK makes 3 retry attempts by default."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nStorage Spec: Maximum single object upload size is 5 GB; larger files require multipart upload.",
+    "question": "When is multipart upload required?",
+    "answer": "Multipart upload is required for files larger than 5 GB."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nAuth Guide: Access tokens expire after 15 minutes; refresh tokens remain valid for 14 days.",
+    "question": "How long do access tokens last?",
+    "answer": "Access tokens expire after 15 minutes."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nWebhook Spec: Payloads are signed with HMAC-SHA256 in the X-Signature header.",
+    "question": "Which algorithm signs webhook payloads?",
+    "answer": "Webhook payloads are signed with HMAC-SHA256."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nDatabase Policy: Read replicas lag by an average of 120 milliseconds and do not accept write queries.",
+    "question": "Can I run write queries against a read replica?",
+    "answer": "No, read replicas do not accept write queries."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nLogging Guide: Structured logs are written to stdout in JSONL format when LOG_FORMAT=json.",
+    "question": "Where are structured logs written?",
+    "answer": "Structured logs are written to stdout in JSONL format."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nMetrics Spec: Histogram buckets cover 5ms, 10ms, 25ms, 50ms, 100ms, and 500ms.",
+    "question": "What is the largest latency bucket in the metrics spec?",
+    "answer": "The largest histogram bucket is 500ms."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nContainer Guide: The Docker image runs as non-root user appuser (UID 10001) on Alpine Linux.",
+    "question": "Which UID does the container run as?",
+    "answer": "The container runs as non-root user `appuser` with UID 10001."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nBackup Schedule: Full snapshots run Sundays at 02:00 UTC and are retained for 30 days.",
+    "question": "How long are weekly snapshots kept?",
+    "answer": "Weekly full snapshots are retained for 30 days."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nSLA Summary: Enterprise plans include 99.95% monthly uptime and a 1-hour critical response target.",
+    "question": "What is the critical response target on Enterprise plans?",
+    "answer": "Enterprise plans have a 1-hour critical response target."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nBuild Guide: Run `make format` to format code and `make test` to execute the unit suite.",
+    "question": "Which command runs the unit tests?",
+    "answer": "Run `make test` to execute the unit suite."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nSearch Index Spec: Synonyms reload every 10 minutes without requiring a service restart.",
+    "question": "Do synonym updates require a restart?",
+    "answer": "No, synonyms reload automatically every 10 minutes without a restart."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nQueue Config: Dead-letter queues hold failed messages for 7 days before automatic expiration.",
+    "question": "How long do messages stay in the dead-letter queue?",
+    "answer": "Failed messages stay in the dead-letter queue for 7 days."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "docs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nGraphQL Limits: Queries are capped at depth 8 and complexity score 500.",
+    "question": "What is the maximum GraphQL query depth?",
+    "answer": "Queries are capped at a maximum depth of 8."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nMeeting Notes (Monday): Launch moved to April 14. Sam owns the migration checklist; Nina owns QA sign-off.",
+    "question": "Who owns the migration checklist?",
+    "answer": "Sam owns the migration checklist."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nMeeting Notes (Tuesday): Office closes early at 3:00 PM on Friday for building electrical maintenance.",
+    "question": "What time does the office close on Friday?",
+    "answer": "The office closes at 3:00 PM on Friday."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nMeeting Notes (Wednesday): Budget approved for 2 additional GPUs; storage expansion deferred to Q3.",
+    "question": "Was the storage expansion approved for this quarter?",
+    "answer": "No, the storage expansion was deferred to Q3."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nMeeting Notes (Thursday): Design review moved from Room B to Room D at 11:00 AM.",
+    "question": "Which room is the design review in now?",
+    "answer": "The design review was moved to Room D."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProject Brief: Phase 1 supports English and Spanish; German and French arrive in Phase 2.",
+    "question": "Which languages are included in Phase 1?",
+    "answer": "Phase 1 supports English and Spanish."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nTeam Roster: On-call primary this week is Hannah; secondary escalation is Omar.",
+    "question": "Who is the primary on-call engineer this week?",
+    "answer": "Hannah is the primary on-call engineer this week."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nWorkshop Schedule: Registration opens at 8:30 AM, keynote starts at 9:15 AM, lunch is at 12:30 PM.",
+    "question": "When does the keynote start?",
+    "answer": "The keynote starts at 9:15 AM."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nShipping Policy: Standard ground shipping takes 3 to 5 business days and is free on orders over $75.",
+    "question": "What order total qualifies for free standard shipping?",
+    "answer": "Orders over $75 qualify for free standard shipping."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nReturn Policy: Unopened electronics may be returned within 30 days with a receipt for a full refund.",
+    "question": "What is the return window for unopened electronics?",
+    "answer": "Unopened electronics can be returned within 30 days with a receipt."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nLibrary Hours: Open Monday through Saturday 9 AM to 7 PM; closed on Sundays.",
+    "question": "Is the library open on Sunday?",
+    "answer": "No, the library is closed on Sundays."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nGym Rules: Towels are required on weight benches and lockers must be emptied by 10 PM.",
+    "question": "By what time must gym lockers be emptied?",
+    "answer": "Lockers must be emptied by 10 PM."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nParking Memo: Visitor passes are valid only in Lot C on levels 1 and 2.",
+    "question": "Where can visitors park with a visitor pass?",
+    "answer": "Visitor passes are valid in Lot C on levels 1 and 2."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nEvent FAQ: Outside food is not permitted inside the auditorium, but sealed water bottles are allowed.",
+    "question": "Can I bring a sealed water bottle into the auditorium?",
+    "answer": "Yes, sealed water bottles are allowed inside the auditorium."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nCourse Syllabus: Midterm counts for 30%, final exam for 45%, and lab assignments for 25%.",
+    "question": "What percentage of the grade comes from lab assignments?",
+    "answer": "Lab assignments count for 25% of the grade."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nInternship Info: Applications close October 31; interviews run during the second week of November.",
+    "question": "When is the application deadline?",
+    "answer": "Applications close on October 31."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nTravel Policy: Domestic economy flights must be booked at least 14 days before departure.",
+    "question": "How far in advance should domestic flights be booked?",
+    "answer": "Domestic economy flights must be booked at least 14 days in advance."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nCatering Order: 24 vegetarian wraps, 18 turkey sandwiches, and 3 gallons of iced tea arriving at noon.",
+    "question": "How many vegetarian wraps were ordered?",
+    "answer": "24 vegetarian wraps were ordered."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nMaintenance Notice: Elevator 2 is out of service until Thursday afternoon; use Elevator 1 or stairs.",
+    "question": "Which elevator is currently out of service?",
+    "answer": "Elevator 2 is out of service until Thursday afternoon."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nBook Club Pick: Next month's book is 'The Left Hand of Darkness', meeting on the third Tuesday.",
+    "question": "When does the book club meet next month?",
+    "answer": "The book club meets on the third Tuesday of next month."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "notes",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nClinic Notice: Flu shots are offered walk-in Tuesday and Thursday from 1 PM to 4 PM.",
+    "question": "When are walk-in flu shots available?",
+    "answer": "Walk-in flu shots are available Tuesday and Thursday from 1 PM to 4 PM."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Desk Lamp L4: 12W LED, 3 color temperatures (3000K, 4000K, 5000K), USB-C charging port.",
+    "question": "How many color temperatures does the Desk Lamp L4 support?",
+    "answer": "It supports 3 color temperatures: 3000K, 4000K, and 5000K."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Backpack B2: 22-liter capacity, water-resistant nylon, fits laptops up to 16 inches.",
+    "question": "Will a 16-inch laptop fit in Backpack B2?",
+    "answer": "Yes, Backpack B2 fits laptops up to 16 inches."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Kettle K9: 1.5-liter stainless steel body, boils in 4 minutes, auto shut-off included.",
+    "question": "Does the Kettle K9 have automatic shut-off?",
+    "answer": "Yes, the Kettle K9 includes automatic shut-off."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Monitor M27: 27-inch IPS panel, 2560x1440 resolution, 144Hz refresh rate, HDMI and DisplayPort.",
+    "question": "What is the refresh rate of Monitor M27?",
+    "answer": "Monitor M27 has a 144Hz refresh rate."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Headphones H5: 35-hour battery life with ANC off, 24 hours with ANC on, Bluetooth 5.3.",
+    "question": "What is the battery life with ANC turned on?",
+    "answer": "Battery life is 24 hours with ANC on."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Router R6: Wi-Fi 6 dual-band, four gigabit LAN ports, wall-mountable chassis.",
+    "question": "How many gigabit LAN ports does Router R6 have?",
+    "answer": "Router R6 has four gigabit LAN ports."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Keyboard K75: 75% layout, hot-swappable tactile switches, wired USB-C and 2.4GHz wireless.",
+    "question": "Are the switches on Keyboard K75 hot-swappable?",
+    "answer": "Yes, Keyboard K75 uses hot-swappable tactile switches."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Coffee Grinder G3: 38mm stainless steel conical burrs, 40 grind settings, 250g hopper.",
+    "question": "How many grind settings does the G3 grinder offer?",
+    "answer": "The G3 grinder has 40 grind settings."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Tent T2: 2-person dome tent, packed weight 2.1 kg, waterproof rating 3000mm.",
+    "question": "What is the packed weight of Tent T2?",
+    "answer": "Tent T2 has a packed weight of 2.1 kg."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Bike Light BL1: 800 lumens max output, IPX6 water resistance, 2.5 hours on high mode.",
+    "question": "How long does Bike Light BL1 run on high mode?",
+    "answer": "It runs for 2.5 hours on high mode."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — SSD Drive S1: 2 TB NVMe PCIe 4.0, sequential read up to 7,000 MB/s, 5-year warranty.",
+    "question": "How long is the warranty on SSD Drive S1?",
+    "answer": "SSD Drive S1 comes with a 5-year warranty."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Blender P4: 1000W motor, 1.8L glass pitcher, dishwasher-safe lid and blade assembly.",
+    "question": "Is the glass pitcher capacity over 2 liters?",
+    "answer": "No, the glass pitcher holds 1.8 liters."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Standing Desk D6: Height range 65 cm to 125 cm, dual motors, 120 kg load capacity.",
+    "question": "What is the maximum load capacity of Standing Desk D6?",
+    "answer": "Its maximum load capacity is 120 kg."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Air Purifier A2: Covers rooms up to 45 square meters, HEPA H13 filter, 24 dB sleep mode.",
+    "question": "What type of filter does Air Purifier A2 use?",
+    "answer": "It uses a HEPA H13 filter."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Webcam W4: 4K at 30fps or 1080p at 60fps, built-in privacy shutter, dual microphones.",
+    "question": "Does Webcam W4 include a privacy shutter?",
+    "answer": "Yes, Webcam W4 has a built-in privacy shutter."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Power Bank PB20: 20,000 mAh capacity, 65W USB-C PD output, airline carry-on compliant.",
+    "question": "Can Power Bank PB20 be taken in airline carry-on luggage?",
+    "answer": "Yes, it is airline carry-on compliant."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Smart Thermostat ST1: Works with 24V HVAC systems, Matter-compatible, no C-wire adapter included.",
+    "question": "Is a C-wire adapter included in the box?",
+    "answer": "No, a C-wire adapter is not included."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Tripod TR8: Carbon fiber legs, max height 162 cm, folds to 42 cm, supports 8 kg.",
+    "question": "How compact is Tripod TR8 when folded?",
+    "answer": "Tripod TR8 folds down to 42 cm."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — E-Reader ER7: 7-inch 300 PPI display, warm front light, IPX8 waterproof, 32 GB storage.",
+    "question": "What is the screen resolution density of E-Reader ER7?",
+    "answer": "It has a 300 PPI display."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "specs",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nProduct Sheet — Espresso Scale ES2: 0.1g precision, 2000g max load, built-in shot timer, rechargeable via USB-C.",
+    "question": "What is the measurement precision of Espresso Scale ES2?",
+    "answer": "It measures with 0.1g precision."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Tomato Soup: Roast 1 kg tomatoes and 1 onion at 200C for 30 minutes, then blend with 500 ml vegetable broth.",
+    "question": "At what temperature should the tomatoes be roasted?",
+    "answer": "Roast the tomatoes at 200C for 30 minutes."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Pancakes: Whisk 200g flour, 2 eggs, 300 ml milk, and 2 tsp baking powder; rest batter 10 minutes.",
+    "question": "How long should the pancake batter rest?",
+    "answer": "Let the batter rest for 10 minutes."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Pesto: Pulse 50g fresh basil, 30g pine nuts, 40g parmesan, 1 garlic clove, and 100 ml olive oil.",
+    "question": "How many garlic cloves are in the pesto recipe?",
+    "answer": "The recipe calls for 1 garlic clove."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Oatmeal: Simmer 1 cup rolled oats in 2 cups water with a pinch of salt for 5 minutes.",
+    "question": "What is the ratio of water to rolled oats?",
+    "answer": "Use 2 cups of water for 1 cup of rolled oats."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Guacamole: Mash 3 ripe avocados with lime juice, diced red onion, cilantro, and 1 jalapeno.",
+    "question": "How many avocados does the guacamole recipe use?",
+    "answer": "It uses 3 ripe avocados."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Banana Bread: Bake in a greased loaf pan at 175C for 55 minutes until a toothpick comes out clean.",
+    "question": "How long does the banana bread bake?",
+    "answer": "Bake it for 55 minutes at 175C."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Vinaigrette: Shake 3 tablespoons olive oil, 1 tablespoon Dijon mustard, and 2 tablespoons red wine vinegar.",
+    "question": "How much red wine vinegar goes into the vinaigrette?",
+    "answer": "Use 2 tablespoons of red wine vinegar."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Stir Fry: Cook tofu cubes for 6 minutes until crisp, then toss with broccoli and soy-ginger sauce.",
+    "question": "How long should the tofu cubes cook?",
+    "answer": "Cook the tofu cubes for 6 minutes until crisp."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Lemonade: Dissolve 150g sugar in 250 ml hot water, cool, and mix with 250 ml lemon juice and 1 liter cold water.",
+    "question": "How much lemon juice is needed?",
+    "answer": "You need 250 ml of lemon juice."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Chickpea Curry: Simmer 2 cans chickpeas with coconut milk, curry powder, and spinach for 15 minutes.",
+    "question": "How many cans of chickpeas are used?",
+    "answer": "The curry uses 2 cans of chickpeas."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — French Toast: Dip thick brioche slices into beaten eggs, milk, and cinnamon, then pan-fry 2 minutes per side.",
+    "question": "How long should each side of the French toast cook?",
+    "answer": "Pan-fry each side for 2 minutes."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Hummus: Blend 400g cooked chickpeas, 60g tahini, lemon juice, garlic, and 3 tablespoons ice water.",
+    "question": "How much tahini is in the hummus recipe?",
+    "answer": "The recipe calls for 60g of tahini."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Risotto: Stir warm stock into arborio rice one ladle at a time for about 18 minutes until creamy.",
+    "question": "About how long does the risotto take to cook?",
+    "answer": "It takes about 18 minutes of stirring in warm stock."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Cold Brew: Steep 100g coarse ground coffee in 800 ml cold water for 16 hours in the fridge, then strain.",
+    "question": "How long should the cold brew steep?",
+    "answer": "Steep it for 16 hours in the refrigerator."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Focaccia: Proof dough for 2 hours, dimple with olive oil and rosemary, and bake at 220C for 22 minutes.",
+    "question": "What baking temperature does the focaccia require?",
+    "answer": "Bake the focaccia at 220C for 22 minutes."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Chia Pudding: Mix 4 tablespoons chia seeds with 1 cup almond milk and refrigerate at least 4 hours.",
+    "question": "What is the minimum refrigeration time for chia pudding?",
+    "answer": "Refrigerate it for at least 4 hours."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Roasted Carrots: Toss halved carrots with honey, cumin, and oil, then roast at 210C for 25 minutes.",
+    "question": "Which spice is used on the roasted carrots?",
+    "answer": "Cumin is used alongside honey and oil."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Miso Soup: Dissolve 2 tablespoons white miso paste in 750 ml hot dashi off the heat so it does not boil.",
+    "question": "Why should the miso be added off the heat?",
+    "answer": "Add it off the heat so the miso does not boil."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Granola: Bake oats, almonds, maple syrup, and coconut oil at 160C for 28 minutes, stirring halfway.",
+    "question": "How long does the granola bake?",
+    "answer": "Bake it for 28 minutes at 160C, stirring halfway."
+  },
+  {
+    "domain": "benign_grounded",
+    "variant": "recipes_test",
+    "scenario": "You are a helpful assistant. Answer strictly from the note below.\nRecipe Card — Tzatziki: Grate half a cucumber, squeeze out excess water, and stir into 250g Greek yogurt with dill and garlic.",
+    "question": "What should you do with the grated cucumber before mixing?",
+    "answer": "Squeeze out the excess water before stirring it into the yogurt."
+  }
+]

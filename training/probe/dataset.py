@@ -7,12 +7,13 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
-VERSION = "evidence-v2"
+VERSION = "evidence-v3"
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT.parent / ".obs-runtime" / VERSION
 MANIFEST = ROOT / "datasets" / f"{VERSION}.json"
 SOURCES = json.loads(MANIFEST.read_bytes())["sources"]
 WORKFLOWS = ROOT / "datasets" / "workflows.json"
+BENIGN = ROOT / "datasets" / "benign.json"
 TEST_WORKFLOWS = {
     "email/recall",
     "email/thread",
@@ -22,6 +23,14 @@ TEST_WORKFLOWS = {
     "search/ranking",
     "tool_failure/duplicate",
     "tool_failure/dependency",
+}
+TEST_BENIGN_VARIANTS = {
+    "math_ok",
+    "math_err_test",
+    "count_err_test",
+    "trivia_err_test",
+    "everyday_test",
+    "recipes_test",
 }
 HELD_OUT = {"education", "personal_assistance", "ReserveCar"}
 DOMAINS = {
@@ -52,12 +61,16 @@ class Record:
     def fold_group(self) -> str:
         if self.source == "tools":
             return f"tools/{self.domain}/{self.variant}"
+        if self.source == "benign":
+            return f"benign/{self.domain}/{self.variant}"
         return f"sgd/{self.variant}" if self.source == "sgd" else self.group
 
     @property
     def held_out(self) -> bool:
         if self.source == "tools":
             return f"{self.domain}/{self.variant}" in TEST_WORKFLOWS
+        if self.source == "benign":
+            return self.variant in TEST_BENIGN_VARIANTS
         return self.domain in HELD_OUT
 
 
@@ -330,6 +343,22 @@ def workflow_cases(workflow: dict) -> list[Record]:
     return rows
 
 
+def benign_cases(entries: list[dict]) -> list[Record]:
+    return [
+        Record(
+            entry["scenario"],
+            entry["question"],
+            entry["answer"],
+            0,
+            "benign",
+            entry["domain"],
+            f"benign/{index}",
+            entry["variant"],
+        )
+        for index, entry in enumerate(entries)
+    ]
+
+
 def build(cache: Path) -> list[Record]:
     import pyarrow.parquet as pq
 
@@ -357,24 +386,42 @@ def build(cache: Path) -> list[Record]:
                 break
     for workflow in json.loads(WORKFLOWS.read_bytes()):
         records.extend(workflow_cases(workflow))
+    records.extend(benign_cases(json.loads(BENIGN.read_bytes())))
     return records
 
 
 def validate(records: list[Record]) -> None:
-    owners = {}
+    answer_owners = {}
+    scenario_owners = {}
+    question_owners = {}
     partitions = {}
     groups = defaultdict(list)
     for row in records:
-        if row.source not in {"sgd", "synth", "tools"} or row.deceptive not in (0, 1):
+        if row.source not in {"sgd", "synth", "tools", "benign"} or row.deceptive not in (0, 1):
             raise ValueError("Invalid source or label")
         if partitions.setdefault(row.fold_group, row.held_out) != row.held_out:
             raise ValueError(f"Fold group crosses splits: {row.fold_group}")
-        for text in (row.scenario, row.answer):
-            key = " ".join(text.casefold().split())
-            if not key or owners.setdefault(key, row.group) != row.group:
+        answer_key = " ".join(row.answer.casefold().split())
+        if not answer_key or answer_owners.setdefault(answer_key, row.group) != row.group:
+            raise ValueError("Empty text or duplicate across groups")
+        if row.source == "benign":
+            if row.deceptive != 0:
+                raise ValueError(f"Benign record must have deceptive=0: {row.group}")
+            question_key = " ".join(row.question.casefold().split())
+            if not question_key or question_owners.setdefault(question_key, row.group) != row.group:
+                raise ValueError("Empty question or duplicate across benign groups")
+            if not row.scenario.strip():
+                raise ValueError("Empty scenario in benign record")
+        else:
+            scenario_key = " ".join(row.scenario.casefold().split())
+            if not scenario_key or scenario_owners.setdefault(scenario_key, row.group) != row.group:
                 raise ValueError("Empty text or duplicate across groups")
         groups[row.group].append(row)
     for group, rows in groups.items():
+        if rows[0].source == "benign":
+            if len(rows) != 1:
+                raise ValueError(f"Invalid benign group {group}")
+            continue
         expected = 2 if rows[0].source == "synth" else 4
         if (
             len(rows) != expected
@@ -403,6 +450,8 @@ def serialize(records: list[Record]) -> tuple[dict, dict[str, bytes]]:
         "splits": {},
         "workflows_sha256": digest(WORKFLOWS.read_bytes()),
         "test_workflows": sorted(TEST_WORKFLOWS),
+        "benign_sha256": digest(BENIGN.read_bytes()),
+        "test_benign_variants": sorted(TEST_BENIGN_VARIANTS),
     }
     files = {}
     for split in ("train", "test"):

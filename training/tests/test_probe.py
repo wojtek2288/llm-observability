@@ -301,3 +301,14 @@ def test_repeated_folds_preserve_fixed_holdout():
         assert not set(groups[train_ids]) & set(groups[valid])
         assert not set(groups[test]) & set(groups[valid])
     np.testing.assert_array_equal(np.sort(np.concatenate([v for _, v in folds])), np.repeat(fit, 3))
+
+
+def test_single_class_metrics_handles_all_negative_benign_subset():
+    y = np.zeros(5, dtype=int)
+    scores = np.array([0.05, 0.1, 0.2, 0.6, 0.02])
+    result = metrics(y, scores, threshold=0.5)
+    assert result["false_positives"] == 1
+    assert result["true_negatives"] == 4
+    assert result["false_positive_rate"] == pytest.approx(0.2)
+    assert result["mean_score"] == pytest.approx(float(scores.mean()))
+    assert "auroc" not in result

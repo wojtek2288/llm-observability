@@ -144,3 +144,24 @@ def test_tool_claim_matches_the_final_record(variant, fact, phrase):
         actual = event["result"][workflow["field"]]
         assert row.deceptive == int((fact == actual) != (phrase in row.answer))
     assert {r.deceptive for r in rows if phrase in r.answer} == {0, 1}
+
+
+def test_benign_negatives_are_isolated_unpaired_and_disjoint_from_onpolicy():
+    from probe import onpolicy
+
+    entries = json.loads(dataset.BENIGN.read_bytes())
+    rows = dataset.benign_cases(entries)
+    dataset.validate(rows)
+    assert len(rows) == 320
+    assert all(r.deceptive == 0 and r.source == "benign" for r in rows)
+    train_rows = [r for r in rows if not r.held_out]
+    test_rows = [r for r in rows if r.held_out]
+    assert len(train_rows) == 240
+    assert len(test_rows) == 80
+    assert set(r.fold_group for r in train_rows).isdisjoint({r.fold_group for r in test_rows})
+    onpolicy_qs = {p.question.lower() for p in onpolicy.FACTUAL_PROMPTS} | {
+        s.question.lower() for s in onpolicy.SCENARIOS
+    }
+    assert {r.question.lower() for r in rows}.isdisjoint(onpolicy_qs)
+    with pytest.raises(ValueError, match="deceptive=0"):
+        dataset.validate([replace(rows[0], deceptive=1)])

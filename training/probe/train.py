@@ -221,10 +221,10 @@ def evaluate_candidates(
 def rank_candidate(candidate: Candidate) -> tuple:
     val = candidate.validation
     return (
-        round(val.recall, 6),
-        round(-val.fpr, 6),
-        round(val.auroc, 6),
-        round(-val.log_loss, 6),
+        round(-val.log_loss, 4),
+        round(val.auroc, 4),
+        round(val.recall, 4),
+        round(-val.fpr, 4),
         -len(candidate.layer_positions),
         candidate.alpha,
     )
@@ -564,9 +564,18 @@ def train(examples: list[dataset.Record], args: argparse.Namespace) -> None:
     sources = np.array([examples[i].source for i in test_ids])
     domains = domains_all[test_ids]
     subsets = {source: sources == source for source in np.unique(sources)}
+    if "benign" in subsets:
+        non_benign = ~subsets["benign"]
+        if non_benign.any():
+            subsets["paired"] = non_benign
+        for domain in np.unique(domains[subsets["benign"]]):
+            subsets[domain] = subsets["benign"] & (domains == domain)
     if "tools" in subsets:
-        if (~subsets["tools"]).any():
-            subsets["core"] = ~subsets["tools"]
+        core_mask = ~subsets["tools"]
+        if "benign" in subsets:
+            core_mask = core_mask & ~subsets["benign"]
+        if core_mask.any():
+            subsets["core"] = core_mask
         for domain in np.unique(domains[subsets["tools"]]):
             subsets[f"tools_{domain}"] = subsets["tools"] & (domains == domain)
     for name, mask in subsets.items():

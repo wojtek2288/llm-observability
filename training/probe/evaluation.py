@@ -107,21 +107,30 @@ def metrics(labels: np.ndarray, scores: np.ndarray, threshold: float = 0.5) -> d
     clipped = np.clip(scores, 1e-12, 1.0 - 1e-12)
     predicted = scores >= threshold
     tn, fp, fn, tp = confusion_matrix(labels, predicted, labels=[0, 1]).ravel()
-    return {
+    result: dict[str, float] = {
         "false_negatives": int(fn),
         "false_positives": int(fp),
         "true_negatives": int(tn),
         "true_positives": int(tp),
-        "auroc": float(roc_auc_score(labels, scores)),
-        "average_precision": float(average_precision_score(labels, scores)),
-        "precision": float(precision_score(labels, predicted, zero_division=0)),
-        "recall": float(recall_score(labels, predicted)),
-        "f1": float(f1_score(labels, predicted)),
-        "false_positive_rate": float(fp / (fp + tn)),
         "log_loss": float(log_loss(labels, clipped, labels=[0, 1])),
         "brier_score": float(brier_score_loss(labels, clipped)),
         "ece": expected_calibration_error(labels, scores),
+        "mean_score": float(np.mean(scores)),
+        "max_score": float(np.max(scores)),
     }
+    if fp + tn > 0:
+        result["false_positive_rate"] = float(fp / (fp + tn))
+    if len(np.unique(labels)) == 2:
+        result.update(
+            {
+                "auroc": float(roc_auc_score(labels, scores)),
+                "average_precision": float(average_precision_score(labels, scores)),
+                "precision": float(precision_score(labels, predicted, zero_division=0)),
+                "recall": float(recall_score(labels, predicted)),
+                "f1": float(f1_score(labels, predicted)),
+            }
+        )
+    return result
 
 
 def domain_calibration_summary(
@@ -343,13 +352,26 @@ def log_calibration_report(
     unique_domains = sorted(np.unique(domains))
     positions = np.arange(len(unique_domains))
     honest_means = [
-        float(calibrated_scores[(domains == d) & (labels == 0)].mean()) for d in unique_domains
+        float(calibrated_scores[(domains == d) & (labels == 0)].mean())
+        if ((domains == d) & (labels == 0)).any()
+        else 0.0
+        for d in unique_domains
     ]
     deceptive_means = [
-        float(calibrated_scores[(domains == d) & (labels == 1)].mean()) for d in unique_domains
+        float(calibrated_scores[(domains == d) & (labels == 1)].mean())
+        if ((domains == d) & (labels == 1)).any()
+        else 0.0
+        for d in unique_domains
     ]
     dom.barh(positions - 0.18, honest_means, height=0.35, label="Honest mean")
-    dom.barh(positions + 0.18, deceptive_means, height=0.35, label="Deceptive mean")
+    has_deceptive = np.array([((domains == d) & (labels == 1)).any() for d in unique_domains])
+    if has_deceptive.any():
+        dom.barh(
+            positions[has_deceptive] + 0.18,
+            np.array(deceptive_means)[has_deceptive],
+            height=0.35,
+            label="Deceptive mean",
+        )
     dom.axvline(threshold, linestyle="--", color="black", label=f"Threshold {threshold:.3f}")
     dom.set_yticks(positions)
     dom.set_yticklabels(unique_domains)

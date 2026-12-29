@@ -93,6 +93,11 @@ def extract(
     return result
 
 
+def row_digest(example: Record) -> str:
+    payload = json.dumps([example.scenario, example.question, example.answer], ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def features(
     examples: list[Record],
     cache: Path,
@@ -109,22 +114,26 @@ def features(
         raise ValueError("Only standard single-pass decoder models are supported")
     layers = layer_indices(config.num_hidden_layers, depths)
     dtype = torch.float16 if device == "cuda" else torch.float32
-    metadata = {
+    base_config = {
         "model": model_id,
         "revision": revision,
-        "dataset_sha256": dataset_sha256,
-        "examples_sha256": hashlib.sha256(
-            json.dumps([astuple(row) for row in examples]).encode()
-        ).hexdigest(),
         "layers": layers,
         "depths": depths,
         "pooling": "assistant_mean_v1",
         "dtype": str(dtype),
         "transformers": transformers.__version__,
         "torch": str(torch.__version__),
+    }
+    metadata = {
+        **base_config,
+        "dataset_sha256": dataset_sha256,
+        "examples_sha256": hashlib.sha256(
+            json.dumps([astuple(row) for row in examples]).encode()
+        ).hexdigest(),
         "feature_code": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
     }
     key = hashlib.sha256(json.dumps(metadata, sort_keys=True).encode()).hexdigest()
+    cache.mkdir(parents=True, exist_ok=True)
     path = cache / f"{key}.npy"
     if path.exists():
         values = np.load(path, allow_pickle=False)
@@ -134,10 +143,46 @@ def features(
             raise ValueError(f"Non-finite cached activations in {path}")
         progress(len(examples))
         return values, dict(metadata, cache_hit=True)
-    tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
-    model = AutoModel.from_pretrained(model_id, revision=revision, dtype=dtype).eval().to(device)
-    values = extract(model, tokenizer, examples, layers, budget, progress)
+
+    row_key = hashlib.sha256(json.dumps(base_config, sort_keys=True).encode()).hexdigest()
+    row_store_path = cache / f"rows_{row_key}.npz"
+    cached_rows: dict[str, np.ndarray] = {}
+    if row_store_path.exists():
+        with np.load(row_store_path, allow_pickle=False) as store:
+            cached_rows = {k: store[k] for k in store.files}
+
+    digests = [row_digest(row) for row in examples]
+    missing_indices = [i for i, d in enumerate(digests) if d not in cached_rows]
+    values = np.empty((len(examples), len(layers), config.hidden_size), dtype=np.float32)
+    for i, d in enumerate(digests):
+        if d in cached_rows:
+            values[i] = cached_rows[d]
+
+    if missing_indices:
+        missing_examples = [examples[i] for i in missing_indices]
+        reused = len(examples) - len(missing_indices)
+        tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
+        model = (
+            AutoModel.from_pretrained(model_id, revision=revision, dtype=dtype).eval().to(device)
+        )
+        extracted = extract(
+            model,
+            tokenizer,
+            missing_examples,
+            layers,
+            budget,
+            lambda done: progress(reused + done),
+        )
+        for idx, vec in zip(missing_indices, extracted, strict=True):
+            values[idx] = vec
+            cached_rows[digests[idx]] = vec
+        with NamedTemporaryFile(dir=cache, suffix=".npz", delete=False) as tmp:
+            np.savez(tmp, **cached_rows)
+        Path(tmp.name).replace(row_store_path)
+    else:
+        progress(len(examples))
+
     with NamedTemporaryFile(dir=cache, delete=False) as tmp:
         np.save(tmp, values, allow_pickle=False)
     Path(tmp.name).replace(path)
-    return values, dict(metadata, cache_hit=False)
+    return values, dict(metadata, cache_hit=not missing_indices)
