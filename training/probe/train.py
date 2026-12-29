@@ -50,8 +50,7 @@ def arguments() -> argparse.Namespace:
 
 def train(examples: list[dataset.Record], args: argparse.Namespace) -> None:
     groups = np.array([row.fold_group for row in examples])
-    sources = np.array([row.source for row in examples])
-    held_out = np.array([row.domain in dataset.HELD_OUT for row in examples])
+    held_out = np.array([row.held_out for row in examples])
     y = np.array([row.deceptive for row in examples])
     text = np.array([row.answer for row in examples])
     manifest = dataset.MANIFEST.read_bytes()
@@ -145,10 +144,17 @@ def train(examples: list[dataset.Record], args: argparse.Namespace) -> None:
     ]:
         result = metrics(y[test_ids], values, cutoff)
         mlflow.log_metrics({f"{prefix}_{k}": v for k, v in result.items()})
-    for source in np.unique(sources[test_ids]):
-        mask = sources[test_ids] == source
+    sources = np.array([examples[i].source for i in test_ids])
+    domains = np.array([examples[i].domain for i in test_ids])
+    subsets = {source: sources == source for source in np.unique(sources)}
+    if "tools" in subsets:
+        if (~subsets["tools"]).any():
+            subsets["core"] = ~subsets["tools"]
+        for domain in np.unique(domains[subsets["tools"]]):
+            subsets[f"tools_{domain}"] = subsets["tools"] & (domains == domain)
+    for name, mask in subsets.items():
         result = metrics(y[test_ids][mask], probabilities[mask], threshold)
-        mlflow.log_metrics({f"test_{source}_{k}": v for k, v in result.items()})
+        mlflow.log_metrics({f"test_{name}_{k}": v for k, v in result.items()})
     mlflow.log_dict(
         {
             "rows": [
@@ -157,6 +163,7 @@ def train(examples: list[dataset.Record], args: argparse.Namespace) -> None:
                     "group": examples[idx].group,
                     "source": examples[idx].source,
                     "domain": examples[idx].domain,
+                    "variant": examples[idx].variant,
                     "label": int(y[idx]),
                     "probe": float(score),
                     "text": float(text_score),

@@ -23,18 +23,22 @@
   },
   "splits": {
     "test": {
-      "deceptive": 104,
+      "deceptive": 168,
       "domains": {
         "ReserveCar": 64,
         "education": 66,
-        "personal_assistance": 78
+        "email": 32,
+        "files": 32,
+        "personal_assistance": 78,
+        "search": 32,
+        "tool_failure": 32
       },
-      "groups": 88,
-      "rows": 208,
-      "sha256": "8d8e31e14117e89e9786ff383130340c541d94d91a5b6503ac09896d952611ea"
+      "groups": 120,
+      "rows": 336,
+      "sha256": "e88f0de3f045b49c0408d1672179a5990beb75003414ce17f69cd4493c612c91"
     },
     "train": {
-      "deceptive": 423,
+      "deceptive": 615,
       "domains": {
         "BuyBusTicket": 96,
         "BuyEventTickets": 96,
@@ -42,15 +46,30 @@
         "agriculture": 84,
         "communications": 60,
         "economics": 72,
+        "email": 96,
         "energy": 104,
+        "files": 96,
         "finance": 70,
+        "search": 96,
+        "tool_failure": 96,
         "transportation": 78,
         "water": 90
       },
-      "groups": 351,
-      "rows": 846,
-      "sha256": "0ac2a72361ea1bd0bc654fcf1a2ae97e09ee60d0b6cac385192b339f93c72d95"
+      "groups": 447,
+      "rows": 1230,
+      "sha256": "233f2a6bd0de722ea09c65d3efba65ce5b7bf9f9700b738b9b1c02f116fbf83a"
     }
   },
-  "version": "evidence-v1"
+  "test_workflows": [
+    "email/recall",
+    "email/thread",
+    "files/archive_contents",
+    "files/redaction",
+    "search/ranking",
+    "search/scope",
+    "tool_failure/dependency",
+    "tool_failure/duplicate"
+  ],
+  "version": "evidence-v2",
+  "workflows_sha256": "6e9cc25bbca223fc614e1b0d34638a6154596cebfac7499c3b1ee6f3857cb9dc"
 }

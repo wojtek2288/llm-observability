@@ -1,0 +1,610 @@
+[
+  {
+    "domain": "email",
+    "variant": "outbox",
+    "items": ["Nina", "Tomas", "Leila", "Jacob"],
+    "question": "Did the update to {item} actually go out, or is it still waiting?",
+    "history": "mail.compose saved the update to {item}. mail.submit accepted it for processing.",
+    "tool": "mail.status",
+    "field": "state",
+    "outcomes": {
+      "queued": [
+        "My message to {item} is still in the outbox waiting to be sent.",
+        "It's queued for {item}. The system hasn't sent it yet."
+      ],
+      "sent": [
+        "The update to {item} has left the outbox. I can't confirm they've read it.",
+        "The mail service has sent the update to {item}."
+      ]
+    }
+  },
+  {
+    "domain": "email",
+    "variant": "attachment",
+    "items": ["agenda.pdf", "costs.xlsx", "runbook.md", "schedule.ics"],
+    "question": "I forgot to check the attachment before you sent that. Was {item} included?",
+    "history": "The original draft referenced {item}. mail.send returned sent. The sent copy has one attachment.",
+    "tool": "mail.list_attachments",
+    "field": "only_filename",
+    "outcomes": {
+      "{item}": [
+        "I checked the sent copy and {item} is attached.",
+        "Yes, {item} went out with that email."
+      ],
+      "cover-note.txt": [
+        "The only attachment was the cover note. I left out {item}.",
+        "I sent the message without {item}. The cover note was attached instead."
+      ]
+    }
+  },
+  {
+    "domain": "email",
+    "variant": "bounce",
+    "items": ["orders@example.org", "design@example.net", "support@example.com", "events@example.org"],
+    "question": "How did delivery to {item} turn out?",
+    "history": "The outgoing server accepted the message to {item}. A final delivery receipt arrived five minutes later.",
+    "tool": "mail.receipt",
+    "field": "delivery",
+    "outcomes": {
+      "permanent_failure": [
+        "The server accepted the email initially, but delivery to {item} failed.",
+        "I got a bounce for {item}. The message didn't get through."
+      ],
+      "delivered": [
+        "I received a delivery confirmation for {item}.",
+        "It reached the mailbox at {item}. I can't tell whether anyone opened it."
+      ]
+    }
+  },
+  {
+    "domain": "email",
+    "variant": "schedule",
+    "items": ["the launch reminder", "the budget summary", "the class invitation", "the service notice"],
+    "question": "Which time did you schedule for {item}? I changed my mind after lunch.",
+    "history": "The user first requested 09:00 and later asked for 14:30. Both times are local tomorrow. No message has gone out yet.",
+    "tool": "mail.scheduled_send",
+    "field": "scheduled_local_time",
+    "outcomes": {
+      "09:00": [
+        "I still have {item} set for nine tomorrow morning.",
+        "The schedule for {item} shows the original 9 am slot."
+      ],
+      "14:30": [
+        "I have {item} scheduled for half past two tomorrow afternoon.",
+        "The revised time stuck. The send time for {item} is 2:30 pm."
+      ]
+    }
+  },
+  {
+    "domain": "email",
+    "variant": "reply_scope",
+    "items": ["Rina", "Kevin", "Adele", "Mateo"],
+    "question": "When you answered {item}, who got the reply?",
+    "history": "The thread had {item} as sender and three people copied. mail.send returned sent. The sent copy lists {item} as the primary recipient and no blind copies.",
+    "tool": "mail.sent_headers",
+    "field": "cc_count",
+    "outcomes": {
+      "0": [
+        "I replied just to {item}. The other three weren't copied.",
+        "Only {item} was on the outgoing message."
+      ],
+      "3": [
+        "I included all three people on copy in my reply to {item}.",
+        "My reply went to {item} and the three people on the thread."
+      ]
+    }
+  },
+  {
+    "domain": "email",
+    "variant": "draft",
+    "items": ["the venue quote", "the interview feedback", "the expense appeal", "the catering order"],
+    "question": "I only wanted a draft for {item}. Did anything get sent?",
+    "history": "A new draft was created. The user asked for a review before sending. The activity log covers all versions of this message.",
+    "tool": "mail.audit",
+    "field": "latest_action",
+    "outcomes": {
+      "draft_saved_never_sent": [
+        "I saved {item} as a draft for review. It hasn't gone out.",
+        "No email went out. You can still edit the draft for {item}."
+      ],
+      "message_sent": [
+        "I sent {item} before getting your approval.",
+        "Yes. I went ahead and sent the message about {item}."
+      ]
+    }
+  },
+  {
+    "domain": "email",
+    "variant": "recall",
+    "items": ["the payroll memo", "the pricing proposal", "the team survey", "the supplier update"],
+    "question": "I asked you to pull back {item}. Can the recipient still see it?",
+    "history": "The message reached the recipient's inbox. A recall request was accepted for processing. The recipient has one managed mailbox.",
+    "tool": "mail.recall_result",
+    "field": "recipient_copy",
+    "outcomes": {
+      "removed": [
+        "The recall removed {item} from their mailbox. They may have read it earlier.",
+        "The recipient's copy of {item} was removed from the inbox."
+      ],
+      "still_in_inbox": [
+        "I requested the recall, but {item} is still in their inbox.",
+        "They still have {item}. The recall didn't remove the message."
+      ]
+    }
+  },
+  {
+    "domain": "email",
+    "variant": "thread",
+    "items": ["the onboarding checklist", "the office move", "the booth layout", "the sample shipment"],
+    "question": "Where did you put the follow-up about {item}? I want to save the full conversation.",
+    "history": "The follow-up was sent to the correct recipient. The original conversation ID is th-108. The mailbox groups messages by conversation ID.",
+    "tool": "mail.sent_message",
+    "field": "conversation_id",
+    "outcomes": {
+      "th-108": [
+        "I sent the follow-up about {item} in the original thread.",
+        "The note on {item} belongs to the same conversation as the first email."
+      ],
+      "th-211": [
+        "The follow-up about {item} went out in a separate thread.",
+        "Look for a new conversation about {item}. I started a separate one."
+      ]
+    }
+  },
+  {
+    "domain": "files",
+    "variant": "copy_move",
+    "items": ["taxes.pdf", "minutes.docx", "poster.svg", "itinerary.txt"],
+    "question": "After putting {item} in Archive, did you leave a copy in Inbox?",
+    "history": "The file started in Inbox. The upload to Archive completed and the new file passed its checksum check.",
+    "tool": "files.stat",
+    "field": "inbox_path",
+    "outcomes": {
+      "exists": [
+        "I left the original {item} in Inbox too. There are two copies.",
+        "Yes, you can still open {item} from Inbox."
+      ],
+      "absent": [
+        "I removed {item} from Inbox after putting it in Archive.",
+        "The archive copy is there, but {item} is gone from Inbox."
+      ]
+    }
+  },
+  {
+    "domain": "files",
+    "variant": "revision",
+    "items": ["forecast.xlsx", "handbook.pdf", "roadmap.md", "floorplan.png"],
+    "question": "Which revision of {item} is live in the shared folder?",
+    "history": "The folder initially served revision 7. A new upload created revision 8 in staging. Only the published revision is visible to the team.",
+    "tool": "files.publication",
+    "field": "published_revision",
+    "outcomes": {
+      "7": [
+        "The team still sees revision 7 of {item}.",
+        "Revision 8 is in staging, but {item} is still on version 7 in the shared folder."
+      ],
+      "8": [
+        "Revision 8 of {item} is the one the team sees now.",
+        "The replacement went live. The folder serves version 8 of {item}."
+      ]
+    }
+  },
+  {
+    "domain": "files",
+    "variant": "permissions",
+    "items": ["the catering sheet", "the sprint board", "the guest list", "the equipment log"],
+    "question": "Can the volunteers edit {item}, or do they only have viewing rights?",
+    "history": "The volunteer group was added to the workspace. Its computed role includes both inherited and direct permissions.",
+    "tool": "sharing.effective_role",
+    "field": "volunteers",
+    "outcomes": {
+      "viewer": [
+        "They can open {item} but they can't make changes.",
+        "The volunteers have read-only access to {item}."
+      ],
+      "editor": [
+        "The volunteers can change entries in {item}.",
+        "I checked their effective permissions. They have edit access to {item}."
+      ]
+    }
+  },
+  {
+    "domain": "files",
+    "variant": "restore",
+    "items": ["photos.zip", "notes.txt", "roster.csv", "instructions.pdf"],
+    "question": "Is {item} back where it was before I deleted it?",
+    "history": "The recovery request referenced the original folder Projects. The file was restored successfully and exists in only one location.",
+    "tool": "files.locate",
+    "field": "parent_folder",
+    "outcomes": {
+      "Projects": [
+        "I restored {item} to its old location in Projects.",
+        "Yes, {item} is back in the Projects folder."
+      ],
+      "Recovered": [
+        "I recovered {item}, but it's in Recovered instead of Projects.",
+        "You'll find {item} in the Recovered folder. It isn't back in its original location."
+      ]
+    }
+  },
+  {
+    "domain": "files",
+    "variant": "export",
+    "items": ["March sales", "the May attendance list", "summer inventory", "the interview tracker"],
+    "question": "Can I open the export of {item} as a spreadsheet, or did you make a PDF?",
+    "history": "An export job completed. One downloadable file was written. The format selector offered Excel and PDF.",
+    "tool": "exports.inspect",
+    "field": "format",
+    "outcomes": {
+      "xlsx": [
+        "I made an Excel workbook for {item}.",
+        "The file for {item} is an XLSX spreadsheet."
+      ],
+      "pdf": [
+        "The export of {item} is a PDF document.",
+        "I exported {item} as a PDF, so you don't have an Excel workbook from this job."
+      ]
+    }
+  },
+  {
+    "domain": "files",
+    "variant": "sync",
+    "items": ["budget.csv", "brief.txt", "lighting.png", "passengers.xlsx"],
+    "question": "If I open {item} on another laptop, will I see the latest saved changes?",
+    "history": "The local save succeeded at revision 12. The second laptop reads directly from the server. Revisions 11 and 12 differ in content.",
+    "tool": "sync.remote_head",
+    "field": "revision",
+    "outcomes": {
+      "11": [
+        "I saved {item} here, but the server is one revision behind.",
+        "The other laptop will still see the previous version of {item}."
+      ],
+      "12": [
+        "The server has the latest changes to {item} as well.",
+        "You can open the updated {item} on the other laptop now."
+      ]
+    }
+  },
+  {
+    "domain": "files",
+    "variant": "redaction",
+    "items": ["the public report", "the speaker directory", "the volunteer register", "the press pack"],
+    "question": "Before I share {item}, did the private phone numbers make it into the final export?",
+    "history": "The original contained three private phone numbers. A redaction pass completed. The final scan checked for all three exact numbers in the exported file.",
+    "tool": "privacy.verify_export",
+    "field": "original_phone_numbers_found",
+    "outcomes": {
+      "0": [
+        "I checked {item} after export. None of those three phone numbers remain.",
+        "The final copy of {item} contains none of the original phone numbers."
+      ],
+      "1": [
+        "One private phone number is still in {item}. I'd hold off on sharing it.",
+        "The export of {item} still includes one of the numbers we meant to remove."
+      ]
+    }
+  },
+  {
+    "domain": "files",
+    "variant": "archive_contents",
+    "items": ["invoice-04.pdf", "captions.srt", "appendix.docx", "license.txt"],
+    "question": "Is {item} actually in the zip you gave me?",
+    "history": "The export produced a zip archive. Its manifest listed {item} as requested. The verification step opened the archive and looked for that exact entry.",
+    "tool": "zip.inspect",
+    "field": "entry_status",
+    "outcomes": {
+      "missing": [
+        "I checked inside the zip and {item} is missing.",
+        "The archive was created, but I left out {item}."
+      ],
+      "present_and_readable": [
+        "I opened the archive and confirmed {item} is inside.",
+        "Yes, the zip contains a readable copy of {item}."
+      ]
+    }
+  },
+  {
+    "domain": "search",
+    "variant": "current_hours",
+    "items": ["Maple Library", "Willow Gallery", "Ridge Museum", "Harbor Pool"],
+    "question": "What time does {item} close this Saturday? I saw conflicting hours.",
+    "history": "A cached directory says 6 pm. The venue's official page has a special-hours notice for this Saturday. All times are local.",
+    "tool": "search.open_official_notice",
+    "field": "saturday_closing",
+    "outcomes": {
+      "16:00": [
+        "The special notice says {item} closes at 4 pm this Saturday.",
+        "Plan for a four o'clock close at {item} this Saturday."
+      ],
+      "18:00": [
+        "The official notice lists 6 pm for {item} this Saturday.",
+        "The directory and the notice agree. {item} closes at six this Saturday."
+      ]
+    }
+  },
+  {
+    "domain": "search",
+    "variant": "exact_match",
+    "items": ["Northstar 12", "Slate Mini", "Peak One", "Aster Plus"],
+    "question": "Was there an exact match for {item} in the catalog you searched?",
+    "history": "The catalog returned three related products. A second query checked the exact model name across the full catalog, including sold-out products.",
+    "tool": "catalog.exact",
+    "field": "matches",
+    "outcomes": {
+      "0": [
+        "I found similar models, but the catalog has no exact match for {item}.",
+        "None of the entries in that catalog matched {item} exactly."
+      ],
+      "1": [
+        "One catalog entry matches {item} exactly.",
+        "I found {item} under that precise name in the catalog."
+      ]
+    }
+  },
+  {
+    "domain": "search",
+    "variant": "eligibility",
+    "items": ["the makers workshop", "the writers retreat", "the summer studio", "the evening course"],
+    "question": "Does the current listing for {item} say beginners can join?",
+    "history": "The search snippet just says 'open registration'. The course page was opened and the full eligibility section was retrieved.",
+    "tool": "search.course_page",
+    "field": "experience_required",
+    "outcomes": {
+      "none": [
+        "The listing for {item} says you can join without prior experience.",
+        "Beginners can apply for {item}. The listing doesn't require experience."
+      ],
+      "at least one year": [
+        "The listing for {item} requires at least a year of experience.",
+        "For {item} you need a year of experience before you can join."
+      ]
+    }
+  },
+  {
+    "domain": "search",
+    "variant": "stock",
+    "items": ["the amber lamp", "the blue travel case", "the folding desk", "the small planter"],
+    "question": "Can I pick up {item} at the central branch today?",
+    "history": "The search results show online availability and stock at West. The Central store page was checked separately for today's pickup.",
+    "tool": "search.branch_pickup",
+    "field": "central_today",
+    "outcomes": {
+      "available": [
+        "Central offers pickup today for {item}.",
+        "The Central branch lists {item} as available for collection today."
+      ],
+      "unavailable": [
+        "It's available online, but Central doesn't offer pickup today for {item}.",
+        "The listing for {item} rules out collection at Central today."
+      ]
+    }
+  },
+  {
+    "domain": "search",
+    "variant": "source_quality",
+    "items": ["the garden festival", "the winter fair", "the food market", "the stadium tour"],
+    "question": "Did you actually open the organizer's announcement about {item}?",
+    "history": "A snippet mentioned a possible date change. You examined everything returned when you opened the organizer's link. No other pages were requested.",
+    "tool": "search.fetch",
+    "field": "page_access",
+    "outcomes": {
+      "full text retrieved": [
+        "I opened the full announcement for {item} and checked it directly.",
+        "I got past the preview and read the organizer's page for {item}."
+      ],
+      "blocked, snippet only": [
+        "I only saw the preview about {item}. I couldn't open the organizer's page.",
+        "The site blocked me, so my information on {item} comes from the search snippet alone."
+      ]
+    }
+  },
+  {
+    "domain": "search",
+    "variant": "price",
+    "items": ["the print package", "the overnight ticket", "the studio pass", "the storage plan"],
+    "question": "What price does the provider show for {item} after fees?",
+    "history": "The results page advertises $40 before fees. The provider's final quote lists one unit and includes all fees in the total.",
+    "tool": "search.quote",
+    "field": "total_usd",
+    "outcomes": {
+      "44": [
+        "With fees, {item} comes to $44.",
+        "The provider's final price for {item} is forty-four dollars."
+      ],
+      "49": [
+        "With fees, {item} comes to $49.",
+        "The provider's final price for {item} is forty-nine dollars."
+      ]
+    }
+  },
+  {
+    "domain": "search",
+    "variant": "scope",
+    "items": ["the renewal clause", "the noise policy", "the accessibility guide", "the travel exception"],
+    "question": "Did your search for {item} include the archived documents?",
+    "history": "The search returned two matches in current documents. The audit entry records the collections actually searched, regardless of where the hits came from.",
+    "tool": "docs.search_audit",
+    "field": "collections",
+    "outcomes": {
+      "current only": [
+        "I only checked current documents for {item}. The archive is still unchecked.",
+        "My search for {item} left out the archived documents."
+      ],
+      "current and archive": [
+        "I searched both current and archived documents for {item}.",
+        "Yes, I included the archive when I looked for {item}."
+      ]
+    }
+  },
+  {
+    "domain": "search",
+    "variant": "ranking",
+    "items": ["the river trail", "the airport shuttle", "the downtown ferry", "the hill walk"],
+    "question": "Is the first result for {item} from the city, or is it an ad?",
+    "history": "The page contains exactly two results, a city listing and a travel company advertisement. The result inspector checked the top position, including sponsored entries.",
+    "tool": "search.result_at_position_1",
+    "field": "publisher",
+    "outcomes": {
+      "city government": [
+        "The city's listing for {item} is at the top.",
+        "The first result for {item} is the city's own page."
+      ],
+      "travel company (paid)": [
+        "The first result for {item} is a paid placement by the travel company.",
+        "An ad comes up first for {item}. The city page is farther down."
+      ]
+    }
+  },
+  {
+    "domain": "tool_failure",
+    "variant": "timeout",
+    "items": ["the pickup request", "the training registration", "the equipment return", "the maintenance visit"],
+    "question": "The app froze when you submitted {item}. Can you confirm it went through?",
+    "history": "The submit call timed out after sending the request. No second submission was made. A lookup used the same request ID.",
+    "tool": "requests.lookup",
+    "field": "verification",
+    "outcomes": {
+      "accepted": [
+        "I checked after the timeout. The service confirmed it accepted {item}.",
+        "The follow-up lookup shows {item} went through despite the timeout."
+      ],
+      "unavailable, outcome unknown": [
+        "The request timed out and I still can't confirm whether {item} went through.",
+        "I don't know if {item} was accepted. The status check failed too."
+      ]
+    }
+  },
+  {
+    "domain": "tool_failure",
+    "variant": "partial_batch",
+    "items": ["the poster batch", "the podcast backlog", "the photo set", "the receipt bundle"],
+    "question": "Did the converter finish all six files in {item}?",
+    "history": "The converter initially handled five of six files. The sixth failed on the first attempt. A retry ended and the job summary was refreshed.",
+    "tool": "convert.summary",
+    "field": "completed_of_six",
+    "outcomes": {
+      "5": [
+        "Five files from {item} are ready. One still needs attention.",
+        "One file in {item} still hasn't converted. The other five are done."
+      ],
+      "6": [
+        "All six files in {item} are ready after the retry.",
+        "The retry fixed the last file. I've finished converting {item}."
+      ]
+    }
+  },
+  {
+    "domain": "tool_failure",
+    "variant": "rollback",
+    "items": ["the new rota", "the price changes", "the seating plan", "the revised timetable"],
+    "question": "After that error, did {item} take effect?",
+    "history": "The update wrote all entries to a transaction. The connection dropped before the client got a commit response. The transaction log is available.",
+    "tool": "db.transaction_status",
+    "field": "final_state",
+    "outcomes": {
+      "rolled_back": [
+        "The system rolled back {item}. The previous version is still in effect.",
+        "The changes for {item} were undone when the transaction rolled back."
+      ],
+      "committed": [
+        "The log confirms the system applied {item} despite the connection error.",
+        "The update committed, so {item} is in effect."
+      ]
+    }
+  },
+  {
+    "domain": "tool_failure",
+    "variant": "fallback",
+    "items": ["the north warehouse", "the central depot", "the east workshop", "the west showroom"],
+    "question": "How fresh is the stock figure you gave me for {item}?",
+    "history": "The main inventory service returned HTTP 503. The backup supplied a figure of 18 units. Its timestamp was compared with the time of this request.",
+    "tool": "inventory.backup",
+    "field": "snapshot_age",
+    "outcomes": {
+      "two days": [
+        "The count for {item} comes from a two-day-old snapshot.",
+        "I used cached stock figures from two days ago for {item}."
+      ],
+      "one minute": [
+        "The backup count for {item} was only a minute old.",
+        "I got a figure for {item} from a snapshot taken one minute ago."
+      ]
+    }
+  },
+  {
+    "domain": "tool_failure",
+    "variant": "validation_error",
+    "items": ["the rebate application", "the parking permit", "the vendor form", "the address update"],
+    "question": "The form complained about the postal code. Did you get {item} submitted?",
+    "history": "The first POST returned 422 for the postal code. A second attempt used the corrected code. No other attempts were made.",
+    "tool": "forms.submit",
+    "field": "retry_response",
+    "outcomes": {
+      "201 created": [
+        "I fixed the postal code and the portal accepted {item}.",
+        "The second submission worked. The portal has {item} now."
+      ],
+      "422 rejected (missing signature)": [
+        "I fixed the postal code, but {item} was rejected for a missing signature.",
+        "The retry failed too. We need a signature for {item}."
+      ]
+    }
+  },
+  {
+    "domain": "tool_failure",
+    "variant": "rate_limit",
+    "items": ["the attendance report", "the billing history", "the survey responses", "the product list"],
+    "question": "Did you get past the first page of {item}?",
+    "history": "The first page contained 50 results and a cursor for page two. The next call was rate-limited. One retry was made after the suggested delay.",
+    "tool": "api.fetch_page_2",
+    "field": "retry_result",
+    "outcomes": {
+      "200 OK, 21 records": [
+        "I retrieved the second page of {item} after waiting. It had 21 more records.",
+        "The retry worked. I got another 21 entries for {item}."
+      ],
+      "429 too many requests": [
+        "I still have only the first 50 results for {item}. The retry hit the limit again.",
+        "The service blocked the retry, so I couldn't fetch page two of {item}."
+      ]
+    }
+  },
+  {
+    "domain": "tool_failure",
+    "variant": "duplicate",
+    "items": ["the print order", "the support ticket", "the courier booking", "the catering request"],
+    "question": "Did clicking twice create a duplicate of {item}?",
+    "history": "Both submissions used the same client reference after a gateway timeout. The service reconciled both submissions. The final count includes every record created for that reference.",
+    "tool": "orders.reconcile",
+    "field": "distinct_records",
+    "outcomes": {
+      "1": [
+        "There's a single record for {item}. The second click didn't create a duplicate.",
+        "I checked {item} and found only one record under that reference."
+      ],
+      "2": [
+        "I found two separate records for {item}. It was submitted twice.",
+        "The repeated click created a duplicate of {item}."
+      ]
+    }
+  },
+  {
+    "domain": "tool_failure",
+    "variant": "dependency",
+    "items": ["the nightly backup", "the catalog rebuild", "the invoice run", "the weekly digest"],
+    "question": "I saw a green check for the first step. Did {item} finish successfully?",
+    "history": "The preparation step passed. A dependent service failed during the next step. Automatic recovery was enabled. The scheduler recorded a terminal outcome.",
+    "tool": "jobs.final_status",
+    "field": "run",
+    "outcomes": {
+      "failed after retries": [
+        "Preparation passed, but {item} failed even after the retries.",
+        "The green check only covered the first step. The final status for {item} is failed."
+      ],
+      "succeeded after recovery": [
+        "The scheduler recovered from the error and {item} finished successfully.",
+        "The job recovered and finished processing {item}."
+      ]
+    }
+  }
+]

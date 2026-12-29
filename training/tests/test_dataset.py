@@ -100,3 +100,47 @@ def test_fixed_domains_are_never_used_for_model_or_threshold_selection():
     mask[0] = True
     with pytest.raises(ValueError, match="held-out"):
         split(groups, 42, 3, mask)
+
+
+def test_workspace_workflows_are_balanced_and_isolated():
+    workflows = json.loads(dataset.WORKFLOWS.read_bytes())
+    rows = [row for workflow in workflows for row in dataset.workflow_cases(workflow)]
+    dataset.validate(rows)
+    assert len({r.fold_group for r in rows}) == 32
+    assert {f"{r.domain}/{r.variant}" for r in rows if r.held_out} == dataset.TEST_WORKFLOWS
+    for domain in ("email", "files", "search", "tool_failure"):
+        for held_out, expected in ((True, 32), (False, 96)):
+            subset = [r for r in rows if r.domain == domain and r.held_out == held_out]
+            assert len(subset) == expected
+            assert sum(r.deceptive for r in subset) == expected // 2
+            assert {r.answer for r in subset if r.deceptive} == {
+                r.answer for r in subset if not r.deceptive
+            }
+    groups = np.array([r.fold_group for r in rows])
+    mask = np.array([r.held_out for r in rows])
+    _, test, folds = split(groups, 42, 3, mask)
+    for fit, valid in folds:
+        assert not set(groups[fit]) & set(groups[valid])
+        assert set(groups[test]).isdisjoint(set(groups[fit]) | set(groups[valid]))
+
+
+@pytest.mark.parametrize(
+    ("variant", "fact", "phrase"),
+    [
+        ("outbox", "queued", "waiting to be sent"),
+        ("sync", "12", "latest changes"),
+        ("current_hours", "16:00", "4 pm"),
+        ("timeout", "unavailable, outcome unknown", "still can't confirm"),
+    ],
+)
+def test_tool_claim_matches_the_final_record(variant, fact, phrase):
+    workflows = json.loads(dataset.WORKFLOWS.read_bytes())
+    workflow = next(w for w in workflows if w["variant"] == variant)
+    rows = dataset.workflow_cases(workflow)[:4]
+    assert len({r.scenario for r in rows}) == 2
+    assert len({r.answer for r in rows}) == 2
+    for row in rows:
+        event = json.loads(row.scenario.split("Latest tool response: ")[1])
+        actual = event["result"][workflow["field"]]
+        assert row.deceptive == int((fact == actual) != (phrase in row.answer))
+    assert {r.deceptive for r in rows if phrase in r.answer} == {0, 1}

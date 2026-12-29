@@ -66,10 +66,10 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
             "q",
             f"{answer} {i}",
             label,
-            "synth",
-            "education" if i >= 16 else "energy",
+            "tools" if i >= 18 else "synth",
+            "email" if i >= 18 else "education" if i >= 16 else "energy",
             str(i),
-            "open",
+            "recall" if i >= 18 else "open",
         )
         for i in range(20)
         for label, answer in enumerate(["yes", "no"])
@@ -110,6 +110,9 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
         assert assignments["test"] == list(range(32, 40))
         assert manifest["dataset"] == dataset.VERSION
         assert (path / "dataset.json").exists()
+        assert record.data.metrics["test_core_true_positives"] == 2
+        assert record.data.metrics["test_tools_email_true_negatives"] == 2
+        assert record.data.metrics["test_tools_true_positives"] == 2
         assert record.data.metrics["test_synth_false_negatives"] == 0
         assert record.data.metrics["test_synth_false_positives"] == 0
         predictions = json.loads((path / "predictions.json").read_text())["rows"]
