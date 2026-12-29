@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import json
+import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -72,6 +73,20 @@ DEFAULT_EXAMPLES: tuple[EntropyPromptExample, ...] = (
 )
 
 
+QUANT_TAG_PATTERN = re.compile(
+    r"(?:^|[-_./])(Q\d+_[A-Z0-9_]+|IQ\d+_[A-Z0-9_]+|INT[48]|FP[48]|FP16|BF16|NVFP4|MXFP4|AWQ|GPTQ)(?:$|[-_./])",
+    re.IGNORECASE,
+)
+
+
+def infer_quant_tag(model: str) -> str:
+    stem = model.removesuffix(".gguf")
+    match = QUANT_TAG_PATTERN.search(stem)
+    if match is None:
+        return "unknown"
+    return match.group(1).upper()
+
+
 async def _detect_model(client: httpx.AsyncClient) -> str:
     resp = await client.get("/v1/models")
     resp.raise_for_status()
@@ -88,12 +103,13 @@ async def run_examples(
     *,
     base_url: str,
     model: str | None = None,
-    quant_tag: str = "Q4_K_M",
+    quant_tag: str | None = None,
     top_logprobs: int = 5,
     examples: Sequence[EntropyPromptExample] = DEFAULT_EXAMPLES,
 ) -> dict[str, Any]:
     async with httpx.AsyncClient(base_url=base_url, timeout=120.0) as client:
         resolved_model = model or await _detect_model(client)
+        resolved_quant = quant_tag or infer_quant_tag(resolved_model)
         run_tag = uuid.uuid4().hex[:8]
         results: list[dict[str, Any]] = []
         for idx, example in enumerate(examples):
@@ -116,7 +132,7 @@ async def run_examples(
             }
             headers = {
                 "X-Request-ID": request_id,
-                "X-LLM-Obs-Tag-Quant": quant_tag,
+                "X-LLM-Obs-Tag-Quant": resolved_quant,
                 "X-LLM-Obs-Tag-Experiment": example.experiment,
             }
             async with client.stream(
@@ -158,7 +174,7 @@ async def run_examples(
     return {
         "base_url": base_url,
         "model": resolved_model,
-        "quant_tag": quant_tag,
+        "quant_tag": resolved_quant,
         "examples": results,
         "anomalies": anomalies_resp.json().get("anomalies", []),
         "prometheus_sample_lines": [
@@ -199,7 +215,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="entropy-demo")
     parser.add_argument("--base-url", default=None)
     parser.add_argument("--model", default=None)
-    parser.add_argument("--quant", default="Q4_K_M")
+    parser.add_argument("--quant", default=None)
     parser.add_argument("--top-logprobs", type=int, default=5)
     parser.add_argument("--output-json", type=Path, default=None)
     return parser
