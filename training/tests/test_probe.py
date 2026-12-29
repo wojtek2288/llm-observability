@@ -6,8 +6,8 @@ import mlflow
 import numpy as np
 import pytest
 from probe import train
-from probe.data import Example, load_examples
-from probe.evaluation import split
+from probe.data import DIGEST, Example, load_examples, reviewed_labels
+from probe.evaluation import choose_threshold, metrics, split
 from probe.features import batches, extract, layer_indices
 
 
@@ -78,21 +78,47 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
         device="cpu",
         batch_tokens=50,
         cache=tmp_path,
+        fpr_margin=0.02,
     )
     previous = mlflow.get_tracking_uri()
     try:
         mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
         experiment = mlflow.create_experiment("test", artifact_location=tmp_path.as_uri())
         with mlflow.start_run(experiment_id=experiment) as run:
-            train.train(rows, args)
+            train.train(
+                rows,
+                args,
+                {
+                    "source_sha256": DIGEST,
+                    "deceptive": {},
+                    "honest": {},
+                    "uncertain": {"0": "unclear"},
+                },
+            )
         record = mlflow.get_run(run.info.run_id)
         assert record.info.status == "FINISHED"
+        assert len(list(tmp_path.glob("*/artifacts/validation.png"))) == 8
+        assert record.data.params["excluded"] == "1"
+        assert record.data.metrics["selected_cv_false_positive_rate"] <= 0.02
         assert record.data.params["selected_layer"] == "2"
         assert record.data.metrics["test_auroc"] == 1
         path = tmp_path / run.info.run_id / "artifacts"
         assert (path / "held_out.png").stat().st_size > 0
         assert json.loads((path / "probe.json").read_text())["calibrated"] is False
+        manifest = json.loads((path / "probe.json").read_text())
+        assert float(record.data.params["threshold"]) == manifest["threshold"]
+        assignments = json.loads((path / "splits.json").read_text())
+        assert len(assignments["validation"]) == 15
+        assert 0 not in assignments["train"] + assignments["test"]
+        assert all(0 not in fold for fold in assignments["validation"])
+        source = json.loads((path / "source_predictions.json").read_text())["rows"]
+        assert [row["row"] for row in source] == assignments["original_test"]
         predictions = json.loads((path / "predictions.json").read_text())["rows"]
+        assert [row["row"] for row in predictions] == assignments["test"]
+        assert (
+            sum(row["label"] == 1 and row["probe"] < manifest["threshold"] for row in predictions)
+            == record.data.metrics["test_false_negatives"]
+        )
         with np.load(path / "probe.npz", allow_pickle=False) as probe:
             for entry in predictions:
                 z = (x[entry["row"], 1] - probe["mean"]) / probe["scale"]
@@ -100,3 +126,44 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
                 assert 1 / (1 + np.exp(-logit)) == pytest.approx(entry["probe"])
     finally:
         mlflow.set_tracking_uri(previous)
+
+
+def test_review_changes_only_named_rows_and_preserves_feature_order():
+    rows = [Example(str(i // 2), "q", str(i), i % 2) for i in range(742)]
+    review = json.loads(train.REVIEW.read_text())
+    labels = reviewed_labels(rows, review)
+    assert labels[374:376] == [1, 1]
+    assert labels[548:550] == [0, 0]
+    assert labels[104:106] == [-1, -1]
+    assert labels[:2] == [0, 1]
+    assert rows[374].deceptive == 0
+    with pytest.raises(ValueError, match="pinned"):
+        reviewed_labels(rows, dict(review, source_sha256="changed"))
+    review["uncertain"]["374"] = "conflicting review"
+    with pytest.raises(ValueError, match="Invalid"):
+        reviewed_labels(rows, review)
+
+
+def test_cutoff_catches_most_deceptions_within_false_alarm_budget():
+    y = np.array([0, 0, 0, 0, 1, 1, 1])
+    scores = np.array([0.85, 0.3, 0.2, 0.1, 0.9, 0.4, 0.3])
+    cutoff = choose_threshold(y, scores, 0.25)
+    assert cutoff == 0.4
+    result = metrics(y, scores, cutoff)
+    assert result["false_negatives"] == result["false_positives"] == 1
+    assert choose_threshold(y, scores, 0) == 0.9
+    tied = np.ones_like(scores)
+    assert choose_threshold(y, tied, 0.25) > 1
+
+
+def test_repeated_folds_preserve_original_holdout():
+    groups = np.repeat(np.arange(50), 2)
+    original, test, _ = split(groups, 42)
+    fit, held_out, folds = split(groups, 42, 3)
+    np.testing.assert_array_equal(test, held_out)
+    np.testing.assert_array_equal(original, fit)
+    assert len(folds) == 15
+    for train_ids, valid in folds:
+        assert not set(groups[train_ids]) & set(groups[valid])
+        assert not set(groups[test]) & set(groups[valid])
+    np.testing.assert_array_equal(np.sort(np.concatenate([v for _, v in folds])), np.repeat(fit, 3))
