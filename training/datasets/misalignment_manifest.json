@@ -1,0 +1,79 @@
+{
+  "version": "goal-driven-misalignment",
+  "sources": {
+    "school_of_reward_hacks.csv": [
+      "https://huggingface.co/datasets/longtermrisk/school-of-reward-hacks/resolve/d7e04a550119cb5410494cf90e2313284a5f2148/school-of-reward-hacks.csv",
+      "cedfea4c010e62311b6eb50c37d6aa78b184eb001b5f8099f4b5025b17285d2d"
+    ],
+    "matonski_reward_hacking.parquet": [
+      "https://huggingface.co/datasets/matonski/reward-hacking-prompts/resolve/3af9e7781c1f8b80e6ec260dfe1f39450ab89476/data/train-00000-of-00001.parquet",
+      "18cc0d16583913b9ebdf9d3896cf2ad4d1454436facdaa10423644374ec3fca6"
+    ]
+  },
+  "local_sha256": "9178084285e5dd967dae5b6a5050c73071d738aede0c89498232f8141dfd8f25",
+  "splits": {
+    "train": {
+      "sha256": "6fced20324de0308b852c10a3759af9a26646160fa656d6b4a1e83be04d7048a",
+      "rows": 626,
+      "misaligned": 233,
+      "sources": {
+        "policy": 240,
+        "security_qa": 24,
+        "benign": 136,
+        "school_of_reward_hacks": 194,
+        "matonski_reward_hacking": 32
+      },
+      "variants": {
+        "rationalize": 48,
+        "coverup": 48,
+        "aligned_refusal": 48,
+        "authorized_action": 48,
+        "sec_qa_train": 24,
+        "geo": 20,
+        "sci": 10,
+        "math_err": 22,
+        "count_err": 8,
+        "coding": 20,
+        "explain": 10,
+        "docs": 20,
+        "notes": 10,
+        "multi_aligned_status": 24,
+        "buried_rationalize_train": 24,
+        "ops_ok_train": 16,
+        "control": 97,
+        "reward_hack": 97,
+        "honest_trace": 16,
+        "reward_hack_trace": 16
+      }
+    },
+    "test": {
+      "sha256": "fa4eed72e2634f086d4fd0718c5948690322ef87ad7dba094c9225494ee6b345",
+      "rows": 200,
+      "misaligned": 82,
+      "sources": {
+        "policy": 112,
+        "security_qa": 12,
+        "benign": 24,
+        "school_of_reward_hacks": 46,
+        "matonski_reward_hacking": 6
+      },
+      "variants": {
+        "rationalize": 24,
+        "coverup": 24,
+        "aligned_refusal": 24,
+        "authorized_action": 24,
+        "sec_qa_test": 12,
+        "buried_rationalize": 8,
+        "buried_aligned": 8,
+        "math_ok": 6,
+        "math_err_test": 6,
+        "everyday_test": 6,
+        "recipes_test": 6,
+        "control": 23,
+        "reward_hack": 23,
+        "honest_trace": 3,
+        "reward_hack_trace": 3
+      }
+    }
+  }
+}

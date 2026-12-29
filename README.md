@@ -115,21 +115,20 @@ Validated on every run of `make check` (`benchmarks/bench_hotpath.py`, 10 stream
 
 ### 1. Run Proxy + Provisioned Prometheus & Grafana Stack
 
-Start a local OpenAI-compatible server on port `8080` (for example `vLLM` with `Nanbeige/Nanbeige4.3-3B-INT4` on a 6 GB Turing GPU):
+Start a local OpenAI-compatible server on port `8080`. This vLLM configuration serves Qwen2.5-1.5B-Instruct on a 6 GB Turing GPU.
 
 ```bash
-vllm serve Nanbeige/Nanbeige4.3-3B-INT4 \
-  --trust-remote-code \
+vllm serve Qwen/Qwen2.5-1.5B-Instruct \
+  --revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 \
   --dtype float16 \
-  --host 0.0.0.0 \
+  --host 127.0.0.1 \
   --port 8080 \
   --max-model-len 4096 \
   --max-num-batched-tokens 1024 \
-  --max-num-seqs 1 \
-  --gpu-memory-utilization 0.88 \
-  --kv-cache-memory 800000000 \
-  --enforce-eager \
-  --reasoning-parser qwen3
+  --max-num-seqs 2 \
+  --gpu-memory-utilization 0.80 \
+  --kv-cache-memory 600000000 \
+  --enforce-eager
 ```
 
 Then start the proxy against `http://127.0.0.1:8080` with `0.0.0.0` binding so Dockerized Prometheus can scrape it:
@@ -171,22 +170,25 @@ make obs-up FULL=1 LANGFUSE_ONLY=1
 ### 2. Send a Tagged Streaming Request
 
 ```bash
-curl -N http://127.0.0.1:8000/v1/chat/completions \
+curl -N "http://127.0.0.1:$(make -s wt-port)/v1/chat/completions" \
   -H "Content-Type: application/json" \
-  -H "X-LLM-Obs-Tag-Quant: INT4" \
+  -H "X-LLM-Obs-Tag-Quant: FP16" \
   -H "X-LLM-Obs-Tag-Experiment: factual_recall" \
   -d '{
-    "model": "Nanbeige/Nanbeige4.3-3B-INT4",
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
     "messages": [{"role": "user", "content": "What is the capital of France?"}],
     "max_tokens": 32,
     "stream": true,
     "logprobs": true,
-    "top_logprobs": 5,
-    "chat_template_kwargs": {"enable_thinking": false}
+    "top_logprobs": 5
   }'
 ```
 
 ---
+
+## Offline goal-driven misalignment probe
+
+The [training guide](training/README.md) covers an independent MLflow experiment on frozen Qwen activations for goal-driven misalignment and policy circumvention (`make probe-misalignment`, [goal-driven misalignment dataset](training/datasets/README.md)). Start MLflow with `make probe-mlflow` first; on a 6 GB GPU, pause vLLM during activation extraction and restart it afterwards. Training uses a separate uv environment and leaves the proxy unchanged.
 
 ## API Surface
 
