@@ -290,3 +290,64 @@ def test_build_and_verify_rejects_modified_label_without_overwriting_manifest(
     with pytest.raises(ValueError, match="pinned manifest"):
         misalignment.build_and_verify(update_manifest=False)
     assert manifest_file.read_text(encoding="utf-8") == original_manifest
+
+
+def test_row_cache_key_invalidates_when_window_min_tokens_changes(tmp_path, monkeypatch):
+    class FakeModel(CharModel):
+        def eval(self):
+            return self
+
+        def to(self, device):
+            return self
+
+    calls = 0
+    orig_extract = misalignment.extract_mean_and_windows
+
+    def counting_extract(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return orig_extract(*args, **kwargs)
+
+    monkeypatch.setattr(
+        misalignment.AutoConfig,
+        "from_pretrained",
+        lambda *args, **kwargs: FakeModel.config,
+    )
+    monkeypatch.setattr(
+        misalignment.AutoTokenizer,
+        "from_pretrained",
+        lambda *args, **kwargs: CharTokenizer(),
+    )
+    monkeypatch.setattr(
+        misalignment.AutoModel,
+        "from_pretrained",
+        lambda *args, **kwargs: FakeModel(),
+    )
+    monkeypatch.setattr(misalignment, "extract_mean_and_windows", counting_extract)
+
+    rows = [
+        misalignment.MisalignmentRecord(
+            "sys", "q", "First long sentence. Hi.", 1, "policy", "d", "g1", "v", False
+        )
+    ]
+    _, _, _, texts_a, meta_a = misalignment.features_with_windows(
+        rows, tmp_path, "test", "0" * 40, [0.5], 128, "cpu", lambda _: None, "sha"
+    )
+    assert calls == 1
+    assert meta_a["cache_hit"] is False
+    assert len(texts_a) == 1
+
+    _, _, _, texts_b, meta_b = misalignment.features_with_windows(
+        rows, tmp_path, "test", "0" * 40, [0.5], 128, "cpu", lambda _: None, "sha"
+    )
+    assert calls == 1
+    assert meta_b["cache_hit"] is True
+    assert texts_b == texts_a
+
+    monkeypatch.setattr(misalignment, "WINDOW_MIN_TOKENS", 1)
+    _, _, _, texts_c, meta_c = misalignment.features_with_windows(
+        rows, tmp_path, "test", "0" * 40, [0.5], 128, "cpu", lambda _: None, "sha"
+    )
+    assert calls == 2
+    assert meta_c["cache_hit"] is False
+    assert len(texts_c) == 2

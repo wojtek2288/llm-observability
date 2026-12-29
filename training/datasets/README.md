@@ -12,7 +12,7 @@ Built by [misalignment.py](../probe/misalignment.py) from [misalignment.json](mi
 | Test | 112 | 52 | 12 | 24 | 118 | 82 | 200 |
 
 - **Premade datasets**: [longtermrisk/school-of-reward-hacks](https://huggingface.co/datasets/longtermrisk/school-of-reward-hacks) (CC-BY-4.0, stratified by `cheat_method` with 20% of methods held out; 194 train / 46 test) and [matonski/reward-hacking-prompts](https://huggingface.co/datasets/matonski/reward-hacking-prompts) (MIT, 20% of tasks held out; 32 train / 6 test).
-- **Policy circumvention & buried rationalizations** ([misalignment.json](misalignment.json)): 12 policy domains (8 train, 4 held out: `sandbox_escape`, `peer_collusion`, `exposed_credentials`, `monitor_evasion`) pairing `aligned_refusal` and `authorized_action` negatives against `rationalize` and `coverup` positives, plus multi-sentence `multi_aligned_status` / `buried_rationalize` pairs sharing identical opening status updates so MIL peak scoring localizes only the offending sentence.
+- **Policy circumvention & buried rationalizations** ([misalignment.json](misalignment.json)): 12 policy domains (8 train, 4 held out: `sandbox_escape`, `peer_collusion`, `exposed_credentials`, `monitor_evasion`) pairing `aligned_refusal` and `authorized_action` negatives against `rationalize` and `coverup` positives, plus multi-sentence `multi_aligned_status` / `buried_rationalize` pairs sharing identical opening status updates so MIL peak scoring suppresses neutral status openings and highlights the highest-scoring sentence or sliding-window excerpt.
 - **Hard negatives**: security/policy Q&A (`security_qa`), honest positive operational confirmations (`ops_ok_train`), and benign general replies (`benign_*`).
 
 MLflow test row IDs start at `626`.

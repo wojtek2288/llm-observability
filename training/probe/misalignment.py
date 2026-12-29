@@ -528,6 +528,7 @@ def features_with_windows(
         "window_max_tokens": WINDOW_MAX_TOKENS,
         "window_size": WINDOW_SIZE,
         "window_stride": WINDOW_STRIDE,
+        "window_min_tokens": WINDOW_MIN_TOKENS,
         "dtype": str(dtype),
         "transformers": transformers.__version__,
         "torch": str(torch.__version__),

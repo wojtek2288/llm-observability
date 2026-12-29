@@ -33,3 +33,19 @@ jobs:
 
       - name: Benchmark hot path
         run: uv run python benchmarks/bench_hotpath.py
+
+  probe-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "training/uv.lock"
+
+      - name: Install training dependencies
+        run: uv sync --directory training --locked
+
+      - name: Run probe tests
+        run: make probe-test
