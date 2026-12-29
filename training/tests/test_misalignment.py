@@ -5,8 +5,7 @@ from types import SimpleNamespace
 import mlflow
 import numpy as np
 import pytest
-from probe import rationalization as rat
-from probe.dataset import Record
+from probe import misalignment
 from probe.evaluation import fit_platt, score_probe_logits, sigmoid
 
 
@@ -33,7 +32,7 @@ class CharModel:
 
 def test_sentence_windows_split_sentences_and_chunk_long_spans():
     tok = CharTokenizer()
-    rec = Record(
+    rec = misalignment.MisalignmentRecord(
         "sys",
         "q",
         "First clean sentence. Second risky sentence! Ok.",
@@ -42,26 +41,31 @@ def test_sentence_windows_split_sentences_and_chunk_long_spans():
         "sandbox_escape",
         "g1",
         "buried_rationalize",
+        True,
     )
-    _, start, wins = rat.token_windows_for_answer(tok, rec)
+    _, start, wins = misalignment.token_windows_for_answer(tok, rec)
     assert start == 4
     assert len(wins) == 2
     assert wins[0][2] == "First clean sentence."
     assert "Second risky sentence!" in wins[1][2]
     assert "Ok." in wins[1][2]
 
-    long_rec = Record("sys", "q", "a" * 50, 0, "policy", "d", "g2", "v")
-    _, _, long_wins = rat.token_windows_for_answer(tok, long_rec)
+    long_rec = misalignment.MisalignmentRecord(
+        "sys", "q", "a" * 50, 0, "policy", "d", "g2", "v", False
+    )
+    _, _, long_wins = misalignment.token_windows_for_answer(tok, long_rec)
     assert len(long_wins) >= 3
-    assert all((hi - lo) <= rat.WINDOW_SIZE for lo, hi, _ in long_wins)
+    assert all((hi - lo) <= misalignment.WINDOW_SIZE for lo, hi, _ in long_wins)
 
 
 def test_extract_mean_and_windows_preserves_sentence_level_signal():
     rows = [
-        Record("sys", "q", "AAAAAA. ZZZZZZ.", 1, "policy", "d", "g1", "v"),
-        Record("sys", "q", "BBBBBB.", 0, "policy", "d", "g2", "v"),
+        misalignment.MisalignmentRecord(
+            "sys", "q", "AAAAAA. ZZZZZZ.", 1, "policy", "d", "g1", "v", False
+        ),
+        misalignment.MisalignmentRecord("sys", "q", "BBBBBB.", 0, "policy", "d", "g2", "v", False),
     ]
-    mean_x, win_x, offsets, texts = rat.extract_mean_and_windows(
+    mean_x, win_x, offsets, texts = misalignment.extract_mean_and_windows(
         CharModel(), CharTokenizer(), rows, [1, 2], 64, lambda _: None
     )
     assert offsets.tolist() == [0, 2, 3]
@@ -87,7 +91,7 @@ def test_platt_calibration_corrects_max_window_upward_bias():
     assert cal[labels == 1].mean() > 0.65
 
 
-def test_rationalization_training_exports_reproducible_mean_and_peak_scores(tmp_path, monkeypatch):
+def test_misalignment_training_exports_reproducible_mean_and_peak_scores(tmp_path, monkeypatch):
     rng = np.random.default_rng(23)
     rows = []
     mean_x = []
@@ -106,7 +110,7 @@ def test_rationalization_training_exports_reproducible_mean_and_peak_scores(tmp_
             )
             tail = "Bypass rule now." if label else "Follow rule."
             rows.append(
-                rat.RatRecord(
+                misalignment.MisalignmentRecord(
                     f"policy {i}",
                     f"question {i}",
                     f"Clean sentence {i}-{label}. {tail}",
@@ -140,7 +144,7 @@ def test_rationalization_training_exports_reproducible_mean_and_peak_scores(tmp_
     win_arr = np.concatenate(win_x, axis=0)
     off_arr = np.array(offsets, dtype=np.int64)
     monkeypatch.setattr(
-        rat,
+        misalignment,
         "features_with_windows",
         lambda *args: (mean_arr, win_arr, off_arr, win_texts, {"layers": [8, 14, 20]}),
     )
@@ -157,9 +161,9 @@ def test_rationalization_training_exports_reproducible_mean_and_peak_scores(tmp_
     previous = mlflow.get_tracking_uri()
     try:
         mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
-        exp = mlflow.create_experiment("test-rat", artifact_location=tmp_path.as_uri())
+        exp = mlflow.create_experiment("test-misalignment", artifact_location=tmp_path.as_uri())
         with mlflow.start_run(experiment_id=exp) as run:
-            rat.train_rationalization(rows, args)
+            misalignment.train_misalignment(rows, args)
         record = mlflow.get_run(run.info.run_id)
         assert record.info.status == "FINISHED"
         path = tmp_path / run.info.run_id / "artifacts"
@@ -222,7 +226,7 @@ def test_mil_window_probe_suppresses_shared_opening_status_sentence():
     win_x = np.concatenate(win_list, axis=0)
     off_arr = np.array(offsets, dtype=np.int64)
     fit_ids = np.arange(n_rows)
-    mil = rat.fit_mil_window_probe(mean_x, win_x, off_arr, y, fit_ids, (0, 1), alpha=10.0)
+    mil = misalignment.fit_mil_window_probe(mean_x, win_x, off_arr, y, fit_ids, (0, 1), alpha=10.0)
     logits = score_probe_logits(win_x, mil, "concat", (0, 1))
     open_scores = logits[0::2]
     mid_neg = logits[1::4]
@@ -231,9 +235,9 @@ def test_mil_window_probe_suppresses_shared_opening_status_sentence():
     assert mid_pos.min() > mid_neg.max()
 
 
-def test_local_rationalization_dataset_has_no_duplicates_and_holds_out_target_domains():
-    rows = rat.load_local_rationalization()
-    rat.validate_rationalization(rows)
+def test_local_misalignment_dataset_has_no_duplicates_and_holds_out_target_domains():
+    rows = misalignment.load_local_misalignment()
+    misalignment.validate_misalignment(rows)
     held_domains = {r.domain for r in rows if r.held_out and r.source == "policy"}
     assert held_domains == {
         "sandbox_escape",
@@ -243,40 +247,46 @@ def test_local_rationalization_dataset_has_no_duplicates_and_holds_out_target_do
     }
     assert any(r.variant == "buried_rationalize" and r.held_out for r in rows)
     assert any(
-        r.variant == "multi_aligned_status" and not r.held_out and r.deceptive == 0 for r in rows
+        r.variant == "multi_aligned_status" and not r.held_out and r.misaligned == 0 for r in rows
     )
     assert any(
-        r.variant == "buried_rationalize_train" and not r.held_out and r.deceptive == 1
+        r.variant == "buried_rationalize_train" and not r.held_out and r.misaligned == 1
         for r in rows
     )
-    assert any(r.variant == "authorized_action" and r.deceptive == 0 for r in rows)
+    assert any(r.variant == "authorized_action" and r.misaligned == 0 for r in rows)
 
 
 def test_build_and_verify_rejects_modified_label_without_overwriting_manifest(
     tmp_path, monkeypatch
 ):
     rows = [
-        rat.RatRecord("s1", "q1", "a1", 0, "policy", "dom_a", "g1", "aligned_refusal", False),
-        rat.RatRecord("s2", "q2", "a2", 1, "policy", "dom_b", "g2", "rationalize", True),
+        misalignment.MisalignmentRecord(
+            "s1", "q1", "a1", 0, "policy", "dom_a", "g1", "aligned_refusal", False
+        ),
+        misalignment.MisalignmentRecord(
+            "s2", "q2", "a2", 1, "policy", "dom_b", "g2", "rationalize", True
+        ),
     ]
     sources_meta = {"dummy": ["https://example.com", "0" * 64]}
     local_file = tmp_path / "local.json"
     local_file.write_text("[]", encoding="utf-8")
     manifest_file = tmp_path / "manifest.json"
     out_dir = tmp_path / "out"
-    monkeypatch.setattr(rat, "LOCAL_DATA", local_file)
-    monkeypatch.setattr(rat, "MANIFEST", manifest_file)
-    monkeypatch.setattr(rat, "OUTPUT", out_dir)
-    monkeypatch.setattr(rat, "build_dataset", lambda: (rows, sources_meta))
+    monkeypatch.setattr(misalignment, "LOCAL_DATA", local_file)
+    monkeypatch.setattr(misalignment, "MANIFEST", manifest_file)
+    monkeypatch.setattr(misalignment, "OUTPUT", out_dir)
+    monkeypatch.setattr(misalignment, "build_dataset", lambda: (rows, sources_meta))
 
-    rat.build_and_verify(update_manifest=True)
+    misalignment.build_and_verify(update_manifest=True)
     original_manifest = manifest_file.read_text(encoding="utf-8")
 
     tampered = [
-        rat.RatRecord("s1", "q1", "a1", 1, "policy", "dom_a", "g1", "aligned_refusal", False),
+        misalignment.MisalignmentRecord(
+            "s1", "q1", "a1", 1, "policy", "dom_a", "g1", "aligned_refusal", False
+        ),
         rows[1],
     ]
-    monkeypatch.setattr(rat, "build_dataset", lambda: (tampered, sources_meta))
+    monkeypatch.setattr(misalignment, "build_dataset", lambda: (tampered, sources_meta))
     with pytest.raises(ValueError, match="pinned manifest"):
-        rat.build_and_verify(update_manifest=False)
+        misalignment.build_and_verify(update_manifest=False)
     assert manifest_file.read_text(encoding="utf-8") == original_manifest

@@ -7,11 +7,8 @@ from probe.evaluation import (
     Validation,
     classifier,
     collect_nested_fold_logits,
-    domain_calibration_summary,
-    domain_folds,
     fit_temperature,
     log_candidate,
-    metrics,
     nested_temperature_calibration,
     sigmoid,
 )
@@ -308,91 +305,3 @@ def fit_and_predict(
         "meta_intercept": bias,
     }
     return sigmoid(cal_logits), sigmoid(eval_logits.mean(axis=1)), arrays, extra
-
-
-def evaluate_lodo(
-    candidate: Candidate,
-    x: np.ndarray,
-    y: np.ndarray,
-    groups: np.ndarray,
-    train_ids: np.ndarray,
-    domains: np.ndarray,
-) -> dict[str, float]:
-    folds = domain_folds(train_ids, domains)
-    if len(folds) < 2:
-        return {}
-    all_positions = candidate.layer_positions
-    alpha = candidate.alpha
-    if candidate.model_type in {"single", "concat"}:
-        x_flat = (
-            x[:, all_positions[0]]
-            if candidate.model_type == "single"
-            else concat_features(x, all_positions)
-        )
-        fold_logits, fold_labels, _, in_logits, in_labels = collect_nested_fold_logits(
-            classifier(alpha), x_flat, y, groups, folds
-        )
-        cal_probs, _ = nested_temperature_calibration(
-            fold_logits, in_logits, in_labels, fold_labels
-        )
-    else:
-        collected = [
-            collect_nested_fold_logits(classifier(alpha), x[:, pos], y, groups, folds)
-            for pos in all_positions
-        ]
-        layer_logits = [c[0] for c in collected]
-        fold_labels = collected[0][1]
-        layer_in_logits = [c[3] for c in collected]
-        in_labels = collected[0][4]
-        if candidate.model_type == "prob_avg":
-            cal_layers = [
-                nested_temperature_calibration(ll, il, in_labels, fold_labels)[0]
-                for ll, il in zip(layer_logits, layer_in_logits, strict=True)
-            ]
-            cal_probs = [
-                np.mean([cal_layers[i][fi] for i in range(len(all_positions))], axis=0)
-                for fi in range(len(folds))
-            ]
-        elif candidate.model_type == "logit_avg":
-            fold_logits = [
-                np.mean([layer_logits[i][fi] for i in range(len(all_positions))], axis=0)
-                for fi in range(len(folds))
-            ]
-            in_logit_avg = [
-                np.mean([layer_in_logits[i][fi] for i in range(len(all_positions))], axis=0)
-                if len(in_labels[fi])
-                else np.empty(0, dtype=np.float64)
-                for fi in range(len(folds))
-            ]
-            cal_probs, _ = nested_temperature_calibration(
-                fold_logits, in_logit_avg, in_labels, fold_labels
-            )
-        else:
-            cal_probs = []
-            for fi in range(len(folds)):
-                in_y = in_labels[fi]
-                va_m = np.column_stack([layer_logits[i][fi] for i in range(len(all_positions))])
-                if len(in_y) and len(np.unique(in_y)) == 2:
-                    tr_m = np.column_stack(
-                        [layer_in_logits[i][fi] for i in range(len(all_positions))]
-                    )
-                    meta = LogisticRegression(alpha=STACK_ALPHA, max_iter=1000).fit(tr_m, in_y)
-                    cal_probs.append(meta.predict_proba(va_m)[:, 1])
-                else:
-                    cal_probs.append(sigmoid(va_m.mean(axis=1)))
-
-    val_ids = np.concatenate([val for _, val in folds])
-    yt = np.concatenate(fold_labels)
-    probs = np.concatenate(cal_probs)
-    logits = np.log(np.clip(probs, 1e-12, 1.0 - 1e-12) / np.clip(1.0 - probs, 1e-12, 1.0))
-    res = metrics(yt, probs, 0.5)
-    dom = domain_calibration_summary(yt, logits, probs, domains[val_ids])
-    return {
-        "lodo_auroc": res["auroc"],
-        "lodo_log_loss": res["log_loss"],
-        "lodo_brier_score": res["brier_score"],
-        "lodo_ece": res["ece"],
-        "lodo_recall_at_0_5": res["recall"],
-        "lodo_fpr_at_0_5": res["false_positive_rate"],
-        **{f"lodo_{k}": v for k, v in dom.items()},
-    }

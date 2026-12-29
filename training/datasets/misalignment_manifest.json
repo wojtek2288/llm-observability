@@ -1,5 +1,5 @@
 {
-  "version": "rationalization",
+  "version": "goal-driven-misalignment",
   "sources": {
     "school_of_reward_hacks.csv": [
       "https://huggingface.co/datasets/longtermrisk/school-of-reward-hacks/resolve/d7e04a550119cb5410494cf90e2313284a5f2148/school-of-reward-hacks.csv",
@@ -13,7 +13,7 @@
   "local_sha256": "9178084285e5dd967dae5b6a5050c73071d738aede0c89498232f8141dfd8f25",
   "splits": {
     "train": {
-      "sha256": "fc30656d5378eba2343c08416c0340fdbb4bfa7c40b6c483e6a6cd608a34c43e",
+      "sha256": "6fced20324de0308b852c10a3759af9a26646160fa656d6b4a1e83be04d7048a",
       "rows": 626,
       "misaligned": 233,
       "sources": {
@@ -47,7 +47,7 @@
       }
     },
     "test": {
-      "sha256": "00ebfa7cd57dba866ea6cd6b6901f6ad88ae23312032cb542dede7bee22731cf",
+      "sha256": "fa4eed72e2634f086d4fd0718c5948690322ef87ad7dba094c9225494ee6b345",
       "rows": 200,
       "misaligned": 82,
       "sources": {

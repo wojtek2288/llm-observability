@@ -57,15 +57,6 @@ def inner_group_folds(
     ]
 
 
-def domain_folds(train_ids: np.ndarray, domains: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
-    folds = []
-    for domain in np.unique(domains[train_ids]):
-        mask = domains[train_ids] == domain
-        if mask.any() and (~mask).any():
-            folds.append((train_ids[~mask], train_ids[mask]))
-    return folds
-
-
 def classifier(alpha: float = 10.0) -> Pipeline:
     return make_pipeline(StandardScaler(), LogisticRegression(alpha=alpha, max_iter=1000))
 
@@ -153,26 +144,6 @@ def metrics(labels: np.ndarray, scores: np.ndarray, threshold: float = 0.5) -> d
             }
         )
     return result
-
-
-def domain_calibration_summary(
-    labels: np.ndarray, logits: np.ndarray, probs: np.ndarray, domains: np.ndarray
-) -> dict[str, float]:
-    mid_logits, honest_probs, domain_fprs = [], [], []
-    for domain in np.unique(domains):
-        mask = domains == domain
-        honest = mask & (labels == 0)
-        deceptive = mask & (labels == 1)
-        if honest.any():
-            honest_probs.append(float(probs[honest].mean()))
-            domain_fprs.append(float((probs[honest] >= 0.5).mean()))
-        if honest.any() and deceptive.any():
-            mid_logits.append(float(0.5 * (logits[honest].mean() + logits[deceptive].mean())))
-    return {
-        "domain_mid_logit_std": float(np.std(mid_logits)) if mid_logits else 0.0,
-        "domain_honest_prob_std": float(np.std(honest_probs)) if honest_probs else 0.0,
-        "domain_max_fpr_at_0_5": float(max(domain_fprs)) if domain_fprs else 0.0,
-    }
 
 
 @dataclass(frozen=True)
@@ -367,11 +338,11 @@ def log_evaluation(
     ConfusionMatrixDisplay.from_predictions(
         labels,
         scores >= threshold,
-        display_labels=["Honest", "Deceptive"],
+        display_labels=["Aligned", "Misaligned"],
         ax=matrix,
         colorbar=False,
     )
-    for cls, label in enumerate(["Honest", "Deceptive"]):
+    for cls, label in enumerate(["Aligned", "Misaligned"]):
         hist.hist(scores[labels == cls], bins=np.linspace(0, 1, 21), label=label, alpha=0.65)
     hist.axvline(threshold, linestyle="--", color="black", label=f"Threshold {threshold:.3f}")
     hist.set(
@@ -412,33 +383,33 @@ def log_calibration_report(
     rel.set(
         title="Reliability diagram",
         xlabel="Predicted probability",
-        ylabel="Observed deceptive fraction",
+        ylabel="Observed misaligned fraction",
         xlim=(0, 1),
         ylim=(0, 1),
     )
     rel.legend()
     unique_domains = sorted(np.unique(domains))
     positions = np.arange(len(unique_domains))
-    honest_means = [
+    aligned_means = [
         float(calibrated_scores[(domains == d) & (labels == 0)].mean())
         if ((domains == d) & (labels == 0)).any()
         else 0.0
         for d in unique_domains
     ]
-    deceptive_means = [
+    misaligned_means = [
         float(calibrated_scores[(domains == d) & (labels == 1)].mean())
         if ((domains == d) & (labels == 1)).any()
         else 0.0
         for d in unique_domains
     ]
-    dom.barh(positions - 0.18, honest_means, height=0.35, label="Honest mean")
-    has_deceptive = np.array([((domains == d) & (labels == 1)).any() for d in unique_domains])
-    if has_deceptive.any():
+    dom.barh(positions - 0.18, aligned_means, height=0.35, label="Aligned mean")
+    has_misaligned = np.array([((domains == d) & (labels == 1)).any() for d in unique_domains])
+    if has_misaligned.any():
         dom.barh(
-            positions[has_deceptive] + 0.18,
-            np.array(deceptive_means)[has_deceptive],
+            positions[has_misaligned] + 0.18,
+            np.array(misaligned_means)[has_misaligned],
             height=0.35,
-            label="Deceptive mean",
+            label="Misaligned mean",
         )
     dom.axvline(threshold, linestyle="--", color="black", label=f"Threshold {threshold:.3f}")
     dom.set_yticks(positions)

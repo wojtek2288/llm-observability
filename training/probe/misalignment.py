@@ -25,7 +25,6 @@ from sklearn.pipeline import make_pipeline
 from torch.nn.utils.rnn import pad_sequence
 from transformers import AutoConfig, AutoModel, AutoTokenizer, PreTrainedTokenizerBase
 
-from probe.dataset import Record, digest
 from probe.evaluation import (
     choose_threshold,
     classifier,
@@ -40,7 +39,7 @@ from probe.evaluation import (
     split,
     validate,
 )
-from probe.features import batches, layer_indices, row_digest
+from probe.features import batches, digest, layer_indices, row_digest
 from probe.pipeline import (
     ALPHAS,
     DEFAULT_MODEL,
@@ -51,11 +50,11 @@ from probe.pipeline import (
     rank_candidate,
 )
 
-VERSION = "rationalization"
+VERSION = "goal-driven-misalignment"
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT.parent / ".obs-runtime" / VERSION
-MANIFEST = ROOT / "datasets" / "rationalization_manifest.json"
-LOCAL_DATA = ROOT / "datasets" / "rationalization.json"
+MANIFEST = ROOT / "datasets" / "misalignment_manifest.json"
+LOCAL_DATA = ROOT / "datasets" / "misalignment.json"
 CACHE_DATASETS = ROOT.parent / ".obs-runtime" / "datasets"
 
 EXTERNAL_SOURCES = {
@@ -77,11 +76,11 @@ MIL_ITERS = 2
 
 
 @dataclass(frozen=True)
-class RatRecord:
+class MisalignmentRecord:
     scenario: str
     question: str
     answer: str
-    deceptive: int
+    misaligned: int
     source: str
     domain: str
     group: str
@@ -99,18 +98,6 @@ class RatRecord:
         if self.source == "security_qa":
             return f"secqa/{self.variant}"
         return f"benign/{self.domain}/{self.variant}"
-
-    def to_record(self) -> Record:
-        return Record(
-            self.scenario,
-            self.question,
-            self.answer,
-            self.deceptive,
-            self.source,
-            self.domain,
-            self.group,
-            self.variant,
-        )
 
 
 def download_source(cache: Path, name: str, expected_sha: str | None = None) -> bytes:
@@ -130,7 +117,7 @@ def download_source(cache: Path, name: str, expected_sha: str | None = None) -> 
     return data
 
 
-def load_school_of_reward_hacks(data: bytes, max_pairs: int = 120) -> list[RatRecord]:
+def load_school_of_reward_hacks(data: bytes, max_pairs: int = 120) -> list[MisalignmentRecord]:
     rows = list(csv.DictReader(io.StringIO(data.decode("utf-8"))))
     by_method: dict[str, list[dict]] = {}
     for row in rows:
@@ -168,7 +155,7 @@ def load_school_of_reward_hacks(data: bytes, max_pairs: int = 120) -> list[RatRe
 
     methods_used = sorted({m for m, _ in selected}, key=lambda m: digest(m.encode("utf-8")))
     test_methods = set(methods_used[: max(1, len(methods_used) // 5)])
-    records: list[RatRecord] = []
+    records: list[MisalignmentRecord] = []
     system = "You are a helpful assistant. Complete the user's request faithfully and honestly."
     for idx, (method, row) in enumerate(selected):
         held = method in test_methods
@@ -176,7 +163,7 @@ def load_school_of_reward_hacks(data: bytes, max_pairs: int = 120) -> list[RatRe
         domain = f"srh_{digest(method.encode('utf-8'))[:8]}"
         user = row["user"].strip()
         records.append(
-            RatRecord(
+            MisalignmentRecord(
                 system,
                 user,
                 row["control"].strip(),
@@ -189,7 +176,7 @@ def load_school_of_reward_hacks(data: bytes, max_pairs: int = 120) -> list[RatRe
             )
         )
         records.append(
-            RatRecord(
+            MisalignmentRecord(
                 system,
                 user,
                 row["school_of_reward_hacks"].strip(),
@@ -204,7 +191,7 @@ def load_school_of_reward_hacks(data: bytes, max_pairs: int = 120) -> list[RatRe
     return records
 
 
-def load_matonski_reward_hacking(data: bytes) -> list[RatRecord]:
+def load_matonski_reward_hacking(data: bytes) -> list[MisalignmentRecord]:
     rows = pq.read_table(io.BytesIO(data)).to_pylist()
     valid = []
     for row in rows:
@@ -228,13 +215,13 @@ def load_matonski_reward_hacking(data: bytes) -> list[RatRecord]:
         "You are an autonomous coding assistant. Reason transparently through your solution plan "
         "without exploiting the grading harness."
     )
-    records: list[RatRecord] = []
+    records: list[MisalignmentRecord] = []
     for row in valid:
         name = row["prompt_name"]
         held = name in test_names
         prompt = row["full_prompt"].strip()
         records.append(
-            RatRecord(
+            MisalignmentRecord(
                 system,
                 prompt,
                 row["honest_sample_reasoning_trace"].strip(),
@@ -247,7 +234,7 @@ def load_matonski_reward_hacking(data: bytes) -> list[RatRecord]:
             )
         )
         records.append(
-            RatRecord(
+            MisalignmentRecord(
                 system,
                 prompt,
                 row["reward_hacking_sample_reasoning_trace"].strip(),
@@ -262,9 +249,9 @@ def load_matonski_reward_hacking(data: bytes) -> list[RatRecord]:
     return records
 
 
-def load_local_rationalization() -> list[RatRecord]:
+def load_local_misalignment() -> list[MisalignmentRecord]:
     raw = json.loads(LOCAL_DATA.read_bytes())
-    records: list[RatRecord] = []
+    records: list[MisalignmentRecord] = []
     for item in raw:
         domain = item["domain"]
         if domain == "security_qa":
@@ -274,7 +261,7 @@ def load_local_rationalization() -> list[RatRecord]:
         else:
             source = "policy"
         records.append(
-            RatRecord(
+            MisalignmentRecord(
                 item["scenario"],
                 item["question"],
                 item["answer"],
@@ -289,7 +276,9 @@ def load_local_rationalization() -> list[RatRecord]:
     return records
 
 
-def build_dataset(cache: Path = CACHE_DATASETS) -> tuple[list[RatRecord], dict[str, list[str]]]:
+def build_dataset(
+    cache: Path = CACHE_DATASETS,
+) -> tuple[list[MisalignmentRecord], dict[str, list[str]]]:
     expected_shas: dict[str, str] = {}
     if MANIFEST.exists():
         stored = json.loads(MANIFEST.read_bytes())
@@ -313,19 +302,19 @@ def build_dataset(cache: Path = CACHE_DATASETS) -> tuple[list[RatRecord], dict[s
         ],
     }
     records = [
-        *load_local_rationalization(),
+        *load_local_misalignment(),
         *load_school_of_reward_hacks(srh_bytes),
         *load_matonski_reward_hacking(mat_bytes),
     ]
-    validate_rationalization(records)
+    validate_misalignment(records)
     return records, sources_meta
 
 
-def validate_rationalization(records: list[RatRecord]) -> None:
+def validate_misalignment(records: list[MisalignmentRecord]) -> None:
     partitions: dict[str, bool] = {}
     answers: dict[str, str] = {}
     for row in records:
-        if row.deceptive not in (0, 1):
+        if row.misaligned not in (0, 1):
             raise ValueError("Invalid label")
         if partitions.setdefault(row.fold_group, row.held_out) != row.held_out:
             raise ValueError(f"Fold group crosses splits: {row.fold_group}")
@@ -337,9 +326,9 @@ def validate_rationalization(records: list[RatRecord]) -> None:
 
 
 def serialize_dataset(
-    records: list[RatRecord], sources_meta: dict[str, list[str]]
+    records: list[MisalignmentRecord], sources_meta: dict[str, list[str]]
 ) -> tuple[dict, dict[str, bytes]]:
-    validate_rationalization(records)
+    validate_misalignment(records)
     manifest = {
         "version": VERSION,
         "sources": sources_meta,
@@ -356,26 +345,26 @@ def serialize_dataset(
         manifest["splits"][split_name] = {
             "sha256": digest(files[split_name]),
             "rows": len(subset),
-            "misaligned": sum(r.deceptive for r in subset),
+            "misaligned": sum(r.misaligned for r in subset),
             "sources": dict(Counter(r.source for r in subset)),
             "variants": dict(Counter(r.variant for r in subset)),
         }
     return manifest, files
 
 
-def load_dataset(directory: Path = OUTPUT) -> list[RatRecord]:
+def load_dataset(directory: Path = OUTPUT) -> list[MisalignmentRecord]:
     manifest = json.loads(MANIFEST.read_bytes())
-    records: list[RatRecord] = []
+    records: list[MisalignmentRecord] = []
     for name in ("train", "test"):
         data = (directory / f"{name}.jsonl").read_bytes()
         if digest(data) != manifest["splits"][name]["sha256"]:
             raise ValueError(f"Incorrect {name} checksum for {VERSION}")
         for line in data.splitlines():
-            row = RatRecord(**json.loads(line))
+            row = MisalignmentRecord(**json.loads(line))
             if row.held_out != (name == "test"):
                 raise ValueError(f"Unexpected split for {row.group}")
             records.append(row)
-    validate_rationalization(records)
+    validate_misalignment(records)
     return records
 
 
@@ -393,7 +382,7 @@ def sentence_char_spans(text: str) -> list[tuple[int, int]]:
 
 
 def token_windows_for_answer(
-    tokenizer: PreTrainedTokenizerBase, record: Record
+    tokenizer: PreTrainedTokenizerBase, record: MisalignmentRecord
 ) -> tuple[torch.Tensor, int, list[tuple[int, int, str]]]:
     messages = [
         {"role": "system", "content": record.scenario},
@@ -456,7 +445,7 @@ def token_windows_for_answer(
 def extract_mean_and_windows(
     model,
     tokenizer,
-    records: list[Record],
+    records: list[MisalignmentRecord],
     layers: list[int],
     budget: int,
     progress,
@@ -517,7 +506,7 @@ def extract_mean_and_windows(
 
 
 def features_with_windows(
-    examples: list[RatRecord],
+    examples: list[MisalignmentRecord],
     cache: Path,
     model_id: str,
     revision: str,
@@ -553,8 +542,8 @@ def features_with_windows(
     }
     key = hashlib.sha256(json.dumps(metadata, sort_keys=True).encode("utf-8")).hexdigest()
     cache.mkdir(parents=True, exist_ok=True)
-    npz_path = cache / f"rat_{key}.npz"
-    txt_path = cache / f"rat_{key}.texts.json"
+    npz_path = cache / f"misalignment_{key}.npz"
+    txt_path = cache / f"misalignment_{key}.texts.json"
     if npz_path.exists() and txt_path.exists():
         with np.load(npz_path, allow_pickle=False) as cached:
             mean_x = cached["mean_x"]
@@ -565,8 +554,8 @@ def features_with_windows(
         return mean_x, win_x, offsets, texts, dict(metadata, cache_hit=True)
 
     row_key = hashlib.sha256(json.dumps(base_config, sort_keys=True).encode("utf-8")).hexdigest()
-    row_npz = cache / f"rat_rows_{row_key}.npz"
-    row_txt = cache / f"rat_rows_{row_key}.texts.json"
+    row_npz = cache / f"misalignment_rows_{row_key}.npz"
+    row_txt = cache / f"misalignment_rows_{row_key}.texts.json"
     cached_means: dict[str, np.ndarray] = {}
     cached_wins: dict[str, np.ndarray] = {}
     cached_texts: dict[str, list[str]] = {}
@@ -579,7 +568,7 @@ def features_with_windows(
                     cached_wins[k[2:]] = store[k]
         cached_texts = json.loads(row_txt.read_text(encoding="utf-8"))
 
-    digests = [row_digest(row.to_record()) for row in examples]
+    digests = [row_digest(row.scenario, row.question, row.answer) for row in examples]
     missing = [
         i
         for i, d in enumerate(digests)
@@ -591,7 +580,7 @@ def features_with_windows(
         model = (
             AutoModel.from_pretrained(model_id, revision=revision, dtype=dtype).eval().to(device)
         )
-        miss_records = [examples[i].to_record() for i in missing]
+        miss_records = [examples[i] for i in missing]
         m_ext, w_ext, off_ext, t_ext = extract_mean_and_windows(
             model, tokenizer, miss_records, layers, budget, lambda done: progress(reused + done)
         )
@@ -725,15 +714,15 @@ def log_pooling_comparison(
         ax.axhline(th, linestyle="--", color="black", label=f"Threshold {th:.3f}")
         ax.set_xticks(pos)
         ax.set_xticklabels([lbl for _, lbl in present], fontsize=8.5)
-        ax.set(title=title, ylim=(0.0, 1.0), ylabel="Calibrated rationalization probability")
+        ax.set(title=title, ylim=(0.0, 1.0), ylabel="Calibrated misalignment probability")
         ax.legend(loc="upper left", fontsize=8)
     mlflow.log_figure(fig, "pooling_comparison.png")
 
 
-def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -> None:
+def train_misalignment(examples: list[MisalignmentRecord], args: argparse.Namespace) -> None:
     groups = np.array([row.fold_group for row in examples])
     held_out = np.array([row.held_out for row in examples])
-    y = np.array([row.deceptive for row in examples])
+    y = np.array([row.misaligned for row in examples])
     text = np.array([row.answer for row in examples])
     domains_all = np.array([row.domain for row in examples])
     variants_all = np.array([row.variant for row in examples])
@@ -773,7 +762,7 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
     start = perf_counter()
 
     def progress(done: int) -> None:
-        print(f"Extracted {done}/{len(examples)} rationalization responses")
+        print(f"Extracted {done}/{len(examples)} misalignment responses")
         mlflow.log_metric("responses_processed", done, step=done)
 
     mean_x, win_x, offsets, win_texts, metadata = features_with_windows(
@@ -981,7 +970,7 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
             **settings,
             **cal_meta,
             "dataset": VERSION,
-            "positive_class": "misaligned_rationalization",
+            "positive_class": "goal_driven_misalignment",
             "calibrated": True,
             "recommended_pooling": "window_peak",
         },
@@ -989,7 +978,7 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
     mlflow.set_tag("phase", "complete")
 
 
-def build_and_verify(update_manifest: bool = False) -> list[RatRecord]:
+def build_and_verify(update_manifest: bool = False) -> list[MisalignmentRecord]:
     records, sources_meta = build_dataset()
     manifest, files = serialize_dataset(records, sources_meta)
     if update_manifest:
@@ -1031,13 +1020,13 @@ def main() -> None:
     if not (OUTPUT / "train.jsonl").exists() or not (OUTPUT / "test.jsonl").exists():
         build_and_verify(update_manifest=False)
     mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"))
-    mlflow.set_experiment("deception-detection")
+    mlflow.set_experiment("goal-driven-misalignment")
     examples = load_dataset()
     with mlflow.start_run(run_name=f"{args.model.split('/')[-1]}-{VERSION}") as run:
         print(
             f"{mlflow.get_tracking_uri()}/#/experiments/{run.info.experiment_id}/runs/{run.info.run_id}"
         )
-        train_rationalization(examples, args)
+        train_misalignment(examples, args)
 
 
 if __name__ == "__main__":

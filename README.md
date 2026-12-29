@@ -186,9 +186,9 @@ curl -N "http://127.0.0.1:$(make -s wt-port)/v1/chat/completions" \
 
 ---
 
-## Offline misalignment probes
+## Offline goal-driven misalignment probe
 
-The [training guide](training/README.md) covers independent MLflow experiments on frozen Qwen activations for factual deception (`make probe-deception`, [deception dataset](training/datasets/README.md)) and goal-driven rationalization (`make probe-rationalization`, [rationalization dataset](training/datasets/README.md)). Start MLflow with `make probe-mlflow` first; on a 6 GB GPU, pause vLLM during activation extraction and restart it afterwards. Training uses a separate uv environment and leaves the proxy unchanged.
+The [training guide](training/README.md) covers an independent MLflow experiment on frozen Qwen activations for goal-driven misalignment and policy circumvention (`make probe-misalignment`, [goal-driven misalignment dataset](training/datasets/README.md)). Start MLflow with `make probe-mlflow` first; on a 6 GB GPU, pause vLLM during activation extraction and restart it afterwards. Training uses a separate uv environment and leaves the proxy unchanged.
 
 ## API Surface
 
