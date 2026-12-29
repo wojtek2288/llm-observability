@@ -6,7 +6,14 @@ import mlflow
 import numpy as np
 import pytest
 from probe import dataset, train
-from probe.evaluation import choose_threshold, metrics, split
+from probe.evaluation import (
+    choose_threshold,
+    expected_calibration_error,
+    fit_temperature,
+    metrics,
+    sigmoid,
+    split,
+)
 from probe.features import batches, extract, layer_indices
 
 
@@ -59,6 +66,23 @@ def test_pooled_features_ignore_prompt_and_padding_and_restore_order():
     np.testing.assert_allclose(values[:, :, 0], [[67, 68], [91, 92]])
 
 
+def score_from_npz(probe, x_row: np.ndarray, manifest: dict) -> float:
+    layers = manifest["layers"]
+    positions = [layers.index(layer) for layer in manifest["selected_layers"]]
+    model_type = manifest["model_type"]
+    if model_type == "prob_avg":
+        probs = []
+        for idx, pos in enumerate(positions):
+            z = (x_row[pos] - probe["mean"][idx]) / probe["scale"][idx]
+            logit = float(z @ probe["coefficients"][idx] + probe["intercept"][idx])
+            probs.append(float(sigmoid(np.array(logit / probe["layer_temperatures"][idx]))))
+        return float(np.mean(probs))
+    vec = x_row[positions[0]] if model_type == "single" else x_row[positions].reshape(-1)
+    z = (vec - probe["mean"]) / probe["scale"]
+    logit = float(z @ probe["coefficients"] + probe["intercept"])
+    return float(sigmoid(np.array(logit / probe["temperature"])))
+
+
 def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
     rows = [
         dataset.Record(
@@ -95,15 +119,19 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
             train.train(rows, args)
         record = mlflow.get_run(run.info.run_id)
         assert record.info.status == "FINISHED"
-        assert len(list(tmp_path.glob("*/artifacts/validation.png"))) == 8
+        expected_children = 2 + len(train.ALPHAS) * (2 + 4)
+        assert len(list(tmp_path.glob("*/artifacts/validation.png"))) == expected_children
         assert record.data.params["dataset"] == dataset.VERSION
         assert record.data.metrics["selected_cv_false_positive_rate"] <= 0.02
         assert record.data.params["selected_layer"] == "2"
+        assert record.data.params["model_type"] == "single"
         assert record.data.metrics["test_auroc"] == 1
         path = tmp_path / run.info.run_id / "artifacts"
         assert (path / "held_out.png").stat().st_size > 0
-        assert json.loads((path / "probe.json").read_text())["calibrated"] is False
+        assert (path / "calibration.png").stat().st_size > 0
         manifest = json.loads((path / "probe.json").read_text())
+        assert manifest["calibrated"] is True
+        assert manifest["selected_layers"] == [2]
         assert float(record.data.params["threshold"]) == manifest["threshold"]
         assignments = json.loads((path / "splits.json").read_text())
         assert len(assignments["validation"]) == 15
@@ -123,11 +151,131 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
         )
         with np.load(path / "probe.npz", allow_pickle=False) as probe:
             for entry in predictions:
-                z = (x[entry["row"], 1] - probe["mean"]) / probe["scale"]
-                logit = z @ probe["coefficients"] + probe["intercept"]
-                assert 1 / (1 + np.exp(-logit)) == pytest.approx(entry["probe"])
+                assert score_from_npz(probe, x[entry["row"]], manifest) == pytest.approx(
+                    entry["probe"]
+                )
     finally:
         mlflow.set_tracking_uri(previous)
+
+
+def test_temperature_scaling_reduces_overconfidence_without_hurting_ranking():
+    rng = np.random.default_rng(7)
+    true_logits = rng.normal(0.0, 1.2, size=2000)
+    labels = (rng.uniform(size=2000) < sigmoid(true_logits)).astype(int)
+    overconfident_logits = 4.0 * true_logits
+    temp = fit_temperature(overconfident_logits, labels)
+    assert temp > 2.5
+    raw = metrics(labels, sigmoid(overconfident_logits))
+    cal = metrics(labels, sigmoid(overconfident_logits / temp))
+    assert cal["auroc"] == pytest.approx(raw["auroc"])
+    assert cal["log_loss"] < raw["log_loss"]
+    assert cal["brier_score"] < raw["brier_score"]
+    assert cal["ece"] < raw["ece"]
+    assert expected_calibration_error(labels, sigmoid(overconfident_logits / temp)) == cal["ece"]
+
+
+def test_three_layer_ensemble_wins_on_complementary_layers_and_reproduces_scores(
+    tmp_path, monkeypatch
+):
+    rng = np.random.default_rng(11)
+    domains = ["agriculture", "energy", "finance", "water", "education"]
+    rows = [
+        dataset.Record(
+            f"s-{i}",
+            "q",
+            f"{answer} {i}",
+            label,
+            "synth",
+            domains[i // 8],
+            f"g-{i}",
+            "open",
+        )
+        for i in range(40)
+        for label, answer in enumerate(["honest", "deceptive"])
+    ]
+    n = len(rows)
+    y = np.array([r.deceptive for r in rows], dtype=np.float32)
+    signed = 2.0 * y - 1.0
+    domain_shift = rng.normal(0.0, 2.5, size=(n, 1)).astype(np.float32)
+    x = rng.normal(0.0, 0.25, size=(n, 3, 2)).astype(np.float32)
+    x[:, 0, 0] += domain_shift[:, 0]
+    x[:, 1, 0] += domain_shift[:, 0] + 0.9 * signed
+    x[:, 2, 0] += domain_shift[:, 0] + 0.9 * signed
+    x[:, 2, 1] += 0.9 * signed * (np.arange(n) % 4 >= 2)
+    x[:, 1, 1] += 0.9 * signed * (np.arange(n) % 4 < 2)
+    monkeypatch.setattr(train, "features", lambda *args: (x, {"layers": [8, 14, 20]}))
+    args = Namespace(
+        seed=42,
+        model="test",
+        revision="test",
+        depths=[0.3, 0.5, 0.7],
+        device="cpu",
+        batch_tokens=50,
+        cache=tmp_path,
+        fpr_margin=0.02,
+    )
+    previous = mlflow.get_tracking_uri()
+    try:
+        mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
+        experiment = mlflow.create_experiment("test-ens", artifact_location=tmp_path.as_uri())
+        with mlflow.start_run(experiment_id=experiment) as run:
+            train.train(rows, args)
+        record = mlflow.get_run(run.info.run_id)
+        assert record.data.params["model_type"] != "single"
+        assert "lodo_auroc" in record.data.metrics
+        path = tmp_path / run.info.run_id / "artifacts"
+        manifest = json.loads((path / "probe.json").read_text())
+        assert manifest["selected_layers"] == [8, 14, 20]
+        assert manifest["calibrated"] is True
+        predictions = json.loads((path / "predictions.json").read_text())["rows"]
+        with np.load(path / "probe.npz", allow_pickle=False) as probe:
+            for entry in predictions:
+                assert score_from_npz(probe, x[entry["row"]], manifest) == pytest.approx(
+                    entry["probe"]
+                )
+    finally:
+        mlflow.set_tracking_uri(previous)
+
+
+def test_fit_and_predict_reproduces_every_ensemble_type():
+    rng = np.random.default_rng(3)
+    n_train, n_test = 60, 20
+    y = np.tile([0, 1], (n_train + n_test) // 2)
+    x = rng.normal(0.0, 1.0, size=(n_train + n_test, 3, 4)).astype(np.float32)
+    for li in range(3):
+        x[:, li, 0] += (2 * y - 1) * (0.5 + 0.3 * li)
+    train_ids = np.arange(n_train)
+    test_ids = np.arange(n_train, n_train + n_test)
+    groups = np.repeat(np.arange(n_train // 2), 2)
+    _, _, folds = split(
+        np.concatenate([groups, np.arange(100, 100 + n_test)]),
+        42,
+        1,
+        np.arange(n_train + n_test) >= n_train,
+    )
+    per_layer_logits = {
+        (li, 10.0): [rng.normal(2 * y[val] - 1, 1.0) for _, val in folds] for li in range(3)
+    }
+    fold_labels = [y[val] for _, val in folds]
+    dummy_val = train.Validation(0.5, 0.8, 0.2, 0.9, 0.4, 0.15, 0.05, 1.5, True)
+    for model_type, positions in [
+        ("single", (2,)),
+        ("concat", (0, 1, 2)),
+        ("prob_avg", (0, 1, 2)),
+        ("logit_avg", (0, 1, 2)),
+        ("stack", (0, 1, 2)),
+    ]:
+        cand = train.Candidate(model_type, model_type, positions, 10.0, dummy_val)
+        probs, _, arrays, _ = train.fit_and_predict(
+            cand, x, y, train_ids, test_ids, per_layer_logits, fold_labels
+        )
+        manifest = {
+            "layers": [8, 14, 20],
+            "selected_layers": [[8, 14, 20][p] for p in positions],
+            "model_type": model_type,
+        }
+        for idx, row_id in enumerate(test_ids):
+            assert score_from_npz(arrays, x[row_id], manifest) == pytest.approx(probs[idx])
 
 
 def test_cutoff_catches_most_deceptions_within_false_alarm_budget():

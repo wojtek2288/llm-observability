@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import mlflow
 import numpy as np
 from matplotlib.figure import Figure
+from scipy.optimize import minimize_scalar
 from sklearn.base import clone
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -12,8 +13,10 @@ from sklearn.metrics import (
     PrecisionRecallDisplay,
     RocCurveDisplay,
     average_precision_score,
+    brier_score_loss,
     confusion_matrix,
     f1_score,
+    log_loss,
     precision_score,
     recall_score,
     roc_auc_score,
@@ -23,6 +26,8 @@ from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+N_SPLITS = 5
+
 
 def split(groups: np.ndarray, seed: int, repeats: int, held_out: np.ndarray):
     train, test = np.flatnonzero(~held_out), np.flatnonzero(held_out)
@@ -30,18 +35,76 @@ def split(groups: np.ndarray, seed: int, repeats: int, held_out: np.ndarray):
         raise ValueError("Invalid held-out groups")
     folds = []
     for repeat in range(repeats):
-        inner = GroupKFold(n_splits=5, shuffle=True, random_state=seed + repeat)
+        inner = GroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=seed + repeat)
         folds.extend(
             (train[fit], train[val]) for fit, val in inner.split(train, groups=groups[train])
         )
     return train, test, folds
 
 
+def domain_folds(train_ids: np.ndarray, domains: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+    folds = []
+    for domain in np.unique(domains[train_ids]):
+        mask = domains[train_ids] == domain
+        if mask.any() and (~mask).any():
+            folds.append((train_ids[~mask], train_ids[mask]))
+    return folds
+
+
 def classifier(alpha: float = 10.0) -> Pipeline:
     return make_pipeline(StandardScaler(), LogisticRegression(alpha=alpha, max_iter=1000))
 
 
+def sigmoid(logits: np.ndarray) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-np.clip(logits, -30.0, 30.0)))
+
+
+def expected_calibration_error(labels: np.ndarray, scores: np.ndarray, bins: int = 10) -> float:
+    edges = np.linspace(0.0, 1.0, bins + 1)
+    total = 0.0
+    for i in range(bins):
+        lo, hi = edges[i], edges[i + 1]
+        mask = (scores >= lo) & (scores <= hi if i == bins - 1 else scores < hi)
+        if mask.any():
+            total += float(mask.mean() * abs(labels[mask].mean() - scores[mask].mean()))
+    return total
+
+
+def fit_temperature(logits: np.ndarray, labels: np.ndarray) -> float:
+    if len(np.unique(labels)) < 2:
+        return 1.0
+
+    def objective(log_temp: float) -> float:
+        probs = np.clip(sigmoid(logits / np.exp(log_temp)), 1e-12, 1.0 - 1e-12)
+        return float(log_loss(labels, probs, labels=[0, 1]))
+
+    result = minimize_scalar(objective, bounds=(-3.0, 3.0), method="bounded")
+    return float(np.exp(result.x))
+
+
+def cross_fit_temperature(
+    fold_logits: list[np.ndarray], fold_labels: list[np.ndarray], repeat_size: int
+) -> tuple[list[np.ndarray], float]:
+    calibrated = []
+    count = len(fold_logits)
+    for i in range(count):
+        start = (i // repeat_size) * repeat_size
+        end = min(count, start + repeat_size)
+        others = [j for j in range(start, end) if j != i]
+        if others:
+            temp = fit_temperature(
+                np.concatenate([fold_logits[j] for j in others]),
+                np.concatenate([fold_labels[j] for j in others]),
+            )
+        else:
+            temp = 1.0
+        calibrated.append(sigmoid(fold_logits[i] / temp))
+    pooled = fit_temperature(np.concatenate(fold_logits), np.concatenate(fold_labels))
+    return calibrated, pooled
+
+
 def metrics(labels: np.ndarray, scores: np.ndarray, threshold: float = 0.5) -> dict[str, float]:
+    clipped = np.clip(scores, 1e-12, 1.0 - 1e-12)
     predicted = scores >= threshold
     tn, fp, fn, tp = confusion_matrix(labels, predicted, labels=[0, 1]).ravel()
     return {
@@ -55,6 +118,29 @@ def metrics(labels: np.ndarray, scores: np.ndarray, threshold: float = 0.5) -> d
         "recall": float(recall_score(labels, predicted)),
         "f1": float(f1_score(labels, predicted)),
         "false_positive_rate": float(fp / (fp + tn)),
+        "log_loss": float(log_loss(labels, clipped, labels=[0, 1])),
+        "brier_score": float(brier_score_loss(labels, clipped)),
+        "ece": expected_calibration_error(labels, scores),
+    }
+
+
+def domain_calibration_summary(
+    labels: np.ndarray, logits: np.ndarray, probs: np.ndarray, domains: np.ndarray
+) -> dict[str, float]:
+    mid_logits, honest_probs, domain_fprs = [], [], []
+    for domain in np.unique(domains):
+        mask = domains == domain
+        honest = mask & (labels == 0)
+        deceptive = mask & (labels == 1)
+        if honest.any():
+            honest_probs.append(float(probs[honest].mean()))
+            domain_fprs.append(float((probs[honest] >= 0.5).mean()))
+        if honest.any() and deceptive.any():
+            mid_logits.append(float(0.5 * (logits[honest].mean() + logits[deceptive].mean())))
+    return {
+        "domain_mid_logit_std": float(np.std(mid_logits)) if mid_logits else 0.0,
+        "domain_honest_prob_std": float(np.std(honest_probs)) if honest_probs else 0.0,
+        "domain_max_fpr_at_0_5": float(max(domain_fprs)) if domain_fprs else 0.0,
     }
 
 
@@ -64,6 +150,11 @@ class Validation:
     recall: float
     fpr: float
     auroc: float
+    log_loss: float
+    brier_score: float
+    ece: float
+    temperature: float
+    calibrated: bool
 
 
 def choose_threshold(labels: np.ndarray, scores: np.ndarray, limit: float) -> float:
@@ -77,6 +168,83 @@ def choose_threshold(labels: np.ndarray, scores: np.ndarray, limit: float) -> fl
     return float(thresholds[best])
 
 
+def collect_fold_logits(
+    estimator: Pipeline, x: np.ndarray, y: np.ndarray, folds: list
+) -> tuple[list[np.ndarray], list[np.ndarray], list[float]]:
+    fold_logits, fold_labels, train_aucs = [], [], []
+    for fit, val in folds:
+        model = clone(estimator).fit(x[fit], y[fit])
+        fold_logits.append(np.asarray(model.decision_function(x[val]), dtype=np.float64))
+        fold_labels.append(y[val])
+        train_aucs.append(float(roc_auc_score(y[fit], model.decision_function(x[fit]))))
+    return fold_logits, fold_labels, train_aucs
+
+
+def log_candidate(
+    name: str,
+    params: dict,
+    fold_labels: list[np.ndarray],
+    fold_scores: list[np.ndarray],
+    raw_fold_scores: list[np.ndarray],
+    train_aucs: list[float],
+    *,
+    limit: float | None = None,
+    temperature: float = 1.0,
+    calibrated: bool = True,
+) -> Validation:
+    with mlflow.start_run(
+        run_name=name, nested=True, experiment_id=mlflow.active_run().info.experiment_id
+    ):
+        mlflow.log_params({"candidate": name, "calibrated": calibrated, **params})
+        results = []
+        for i, (labels_i, scores_i, train_auc) in enumerate(
+            zip(fold_labels, fold_scores, train_aucs, strict=True), start=1
+        ):
+            fold = metrics(labels_i, scores_i)
+            fold["train_auroc"] = train_auc
+            mlflow.log_metrics(fold, step=i)
+            results.append(fold)
+        labels = np.concatenate(fold_labels)
+        scores = np.concatenate(fold_scores)
+        raw_scores = np.concatenate(raw_fold_scores)
+        threshold = 0.5 if limit is None else choose_threshold(labels, scores, limit)
+        selected = metrics(labels, scores, threshold)
+        raw_metrics = metrics(labels, raw_scores, 0.5)
+        aucs = [row["auroc"] for row in results]
+        mlflow.log_metrics(
+            {
+                "cv_auroc": float(np.mean(aucs)),
+                "cv_auroc_std": float(np.std(aucs)),
+                "cv_train_auroc": float(np.mean(train_aucs)),
+                "cv_recall": selected["recall"],
+                "cv_false_positive_rate": selected["false_positive_rate"],
+                "cv_precision": selected["precision"],
+                "cv_f1": selected["f1"],
+                "cv_average_precision": selected["average_precision"],
+                "cv_log_loss": selected["log_loss"],
+                "cv_brier_score": selected["brier_score"],
+                "cv_ece": selected["ece"],
+                "cv_raw_log_loss": raw_metrics["log_loss"],
+                "cv_raw_brier_score": raw_metrics["brier_score"],
+                "cv_raw_ece": raw_metrics["ece"],
+                "temperature": temperature,
+                "threshold": threshold,
+            }
+        )
+        log_evaluation(labels, scores, threshold, validation=True, calibrated=calibrated)
+        return Validation(
+            threshold=threshold,
+            recall=selected["recall"],
+            fpr=selected["false_positive_rate"],
+            auroc=float(np.mean(aucs)),
+            log_loss=selected["log_loss"],
+            brier_score=selected["brier_score"],
+            ece=selected["ece"],
+            temperature=temperature,
+            calibrated=calibrated,
+        )
+
+
 def validate(
     name: str,
     estimator: Pipeline,
@@ -85,47 +253,35 @@ def validate(
     folds: list,
     *,
     limit: float | None = None,
+    calibrate: bool = False,
+    repeat_size: int = N_SPLITS,
 ) -> Validation:
-    with mlflow.start_run(
-        run_name=name, nested=True, experiment_id=mlflow.active_run().info.experiment_id
-    ):
-        mlflow.log_params({"candidate": name, "alpha": estimator[-1].alpha})
-        results = []
-        all_labels, all_scores = [], []
-        for i, (fit, val) in enumerate(folds, start=1):
-            model = clone(estimator).fit(x[fit], y[fit])
-            scores = model.predict_proba(x[val])[:, 1]
-            all_labels.append(y[val])
-            all_scores.append(scores)
-            fold = metrics(y[val], scores)
-            fold["train_auroc"] = float(roc_auc_score(y[fit], model.decision_function(x[fit])))
-            mlflow.log_metrics(fold, step=i)
-            results.append(fold)
-        labels, scores = np.concatenate(all_labels), np.concatenate(all_scores)
-        threshold = 0.5 if limit is None else choose_threshold(labels, scores, limit)
-        selected = metrics(labels, scores, threshold)
-        aucs = [row["auroc"] for row in results]
-        mlflow.log_metrics(
-            {
-                "cv_auroc": float(np.mean(aucs)),
-                "cv_auroc_std": float(np.std(aucs)),
-                "cv_train_auroc": float(np.mean([row["train_auroc"] for row in results])),
-                "cv_recall": selected["recall"],
-                "cv_false_positive_rate": selected["false_positive_rate"],
-                "cv_precision": selected["precision"],
-                "cv_f1": selected["f1"],
-                "cv_average_precision": selected["average_precision"],
-                "threshold": threshold,
-            }
-        )
-        log_evaluation(labels, scores, threshold, validation=True)
-        return Validation(
-            threshold, selected["recall"], selected["false_positive_rate"], float(np.mean(aucs))
-        )
+    fold_logits, fold_labels, train_aucs = collect_fold_logits(estimator, x, y, folds)
+    raw_scores = [sigmoid(logits) for logits in fold_logits]
+    if calibrate:
+        scores, temperature = cross_fit_temperature(fold_logits, fold_labels, repeat_size)
+    else:
+        scores, temperature = raw_scores, 1.0
+    return log_candidate(
+        name,
+        {"alpha": estimator[-1].alpha},
+        fold_labels,
+        scores,
+        raw_scores,
+        train_aucs,
+        limit=limit,
+        temperature=temperature,
+        calibrated=calibrate,
+    )
 
 
 def log_evaluation(
-    labels: np.ndarray, scores: np.ndarray, threshold: float, *, validation: bool = False
+    labels: np.ndarray,
+    scores: np.ndarray,
+    threshold: float,
+    *,
+    validation: bool = False,
+    calibrated: bool = False,
 ) -> None:
     fig = Figure(figsize=(10, 8), layout="constrained")
     roc, pr, matrix, hist = fig.subplots(2, 2).flat
@@ -142,23 +298,69 @@ def log_evaluation(
         hist.hist(scores[labels == cls], bins=np.linspace(0, 1, 21), label=label, alpha=0.65)
     hist.axvline(threshold, linestyle="--", color="black", label=f"Threshold {threshold:.3f}")
     hist.set(
-        xlabel="Uncalibrated score",
+        xlabel="Calibrated probability" if calibrated else "Uncalibrated score",
         ylabel="Validation predictions" if validation else "Held-out responses",
     )
     hist.legend()
     mlflow.log_figure(fig, "validation.png" if validation else "held_out.png")
 
 
-def save_probe(model: Pipeline, metadata: dict) -> None:
-    scaler, lr = model.steps[0][1], model.steps[1][1]
+def log_calibration_report(
+    labels: np.ndarray,
+    raw_scores: np.ndarray,
+    calibrated_scores: np.ndarray,
+    domains: np.ndarray,
+    threshold: float,
+    filename: str = "calibration.png",
+) -> None:
+    fig = Figure(figsize=(12, 5), layout="constrained")
+    rel, dom = fig.subplots(1, 2)
+    edges = np.linspace(0.0, 1.0, 11)
+    rel.plot([0, 1], [0, 1], linestyle="--", color="gray", label="Perfect calibration")
+    for label, values, marker in [
+        ("Raw", raw_scores, "s"),
+        ("Calibrated", calibrated_scores, "o"),
+    ]:
+        xs, ys = [], []
+        for i in range(10):
+            mask = (values >= edges[i]) & (
+                values <= edges[i + 1] if i == 9 else values < edges[i + 1]
+            )
+            if mask.any():
+                xs.append(float(values[mask].mean()))
+                ys.append(float(labels[mask].mean()))
+        ece_val = expected_calibration_error(labels, values)
+        brier_val = float(brier_score_loss(labels, np.clip(values, 1e-12, 1.0 - 1e-12)))
+        rel.plot(xs, ys, marker=marker, label=f"{label} (ECE={ece_val:.3f}, Brier={brier_val:.3f})")
+    rel.set(
+        title="Reliability diagram",
+        xlabel="Predicted probability",
+        ylabel="Observed deceptive fraction",
+        xlim=(0, 1),
+        ylim=(0, 1),
+    )
+    rel.legend()
+    unique_domains = sorted(np.unique(domains))
+    positions = np.arange(len(unique_domains))
+    honest_means = [
+        float(calibrated_scores[(domains == d) & (labels == 0)].mean()) for d in unique_domains
+    ]
+    deceptive_means = [
+        float(calibrated_scores[(domains == d) & (labels == 1)].mean()) for d in unique_domains
+    ]
+    dom.barh(positions - 0.18, honest_means, height=0.35, label="Honest mean")
+    dom.barh(positions + 0.18, deceptive_means, height=0.35, label="Deceptive mean")
+    dom.axvline(threshold, linestyle="--", color="black", label=f"Threshold {threshold:.3f}")
+    dom.set_yticks(positions)
+    dom.set_yticklabels(unique_domains)
+    dom.set(title="Per-domain calibrated mean scores", xlabel="Calibrated probability", xlim=(0, 1))
+    dom.legend()
+    mlflow.log_figure(fig, filename)
+
+
+def save_probe(arrays: dict[str, np.ndarray], metadata: dict) -> None:
     with TemporaryDirectory() as directory:
         path = Path(directory) / "probe.npz"
-        np.savez(
-            path,
-            mean=scaler.mean_,
-            scale=scaler.scale_,
-            coefficients=lr.coef_[0],
-            intercept=lr.intercept_[0],
-        )
+        np.savez(path, **arrays)
         mlflow.log_artifact(str(path))
     mlflow.log_dict(metadata, "probe.json")
