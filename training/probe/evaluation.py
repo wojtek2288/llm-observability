@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import mlflow
 import numpy as np
 from matplotlib.figure import Figure
-from scipy.optimize import minimize_scalar
+from scipy.optimize import minimize, minimize_scalar
 from sklearn.base import clone
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -27,6 +27,7 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 N_SPLITS = 5
+INNER_SPLITS = 3
 
 
 def split(groups: np.ndarray, seed: int, repeats: int, held_out: np.ndarray):
@@ -40,6 +41,20 @@ def split(groups: np.ndarray, seed: int, repeats: int, held_out: np.ndarray):
             (train[fit], train[val]) for fit, val in inner.split(train, groups=groups[train])
         )
     return train, test, folds
+
+
+def inner_group_folds(
+    fit_ids: np.ndarray, groups: np.ndarray, n_splits: int = INNER_SPLITS
+) -> list[tuple[np.ndarray, np.ndarray]]:
+    unique_groups = np.unique(groups[fit_ids])
+    k = min(n_splits, len(unique_groups))
+    if k < 2:
+        return []
+    splitter = GroupKFold(n_splits=k)
+    return [
+        (fit_ids[in_fit], fit_ids[in_val])
+        for in_fit, in_val in splitter.split(fit_ids, groups=groups[fit_ids])
+    ]
 
 
 def domain_folds(train_ids: np.ndarray, domains: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
@@ -82,24 +97,31 @@ def fit_temperature(logits: np.ndarray, labels: np.ndarray) -> float:
     return float(np.exp(result.x))
 
 
-def cross_fit_temperature(
-    fold_logits: list[np.ndarray], fold_labels: list[np.ndarray], repeat_size: int
+def fit_platt(logits: np.ndarray, labels: np.ndarray) -> tuple[float, float]:
+    if len(np.unique(labels)) < 2:
+        return 1.0, 0.0
+
+    def objective(params: np.ndarray) -> float:
+        scale = float(np.exp(np.clip(params[0], -3.0, 3.0)))
+        bias = float(params[1])
+        probs = np.clip(sigmoid(scale * logits + bias), 1e-12, 1.0 - 1e-12)
+        return float(log_loss(labels, probs, labels=[0, 1]))
+
+    res = minimize(objective, np.array([0.0, 0.0]), method="BFGS")
+    return float(np.exp(np.clip(res.x[0], -3.0, 3.0))), float(res.x[1])
+
+
+def nested_temperature_calibration(
+    outer_logits: list[np.ndarray],
+    inner_logits: list[np.ndarray],
+    inner_labels: list[np.ndarray],
+    outer_labels: list[np.ndarray],
 ) -> tuple[list[np.ndarray], float]:
     calibrated = []
-    count = len(fold_logits)
-    for i in range(count):
-        start = (i // repeat_size) * repeat_size
-        end = min(count, start + repeat_size)
-        others = [j for j in range(start, end) if j != i]
-        if others:
-            temp = fit_temperature(
-                np.concatenate([fold_logits[j] for j in others]),
-                np.concatenate([fold_labels[j] for j in others]),
-            )
-        else:
-            temp = 1.0
-        calibrated.append(sigmoid(fold_logits[i] / temp))
-    pooled = fit_temperature(np.concatenate(fold_logits), np.concatenate(fold_labels))
+    for logits_i, in_l, in_y in zip(outer_logits, inner_logits, inner_labels, strict=True):
+        temp = fit_temperature(in_l, in_y) if len(in_l) else 1.0
+        calibrated.append(sigmoid(logits_i / temp))
+    pooled = fit_temperature(np.concatenate(outer_logits), np.concatenate(outer_labels))
     return calibrated, pooled
 
 
@@ -189,6 +211,44 @@ def collect_fold_logits(
     return fold_logits, fold_labels, train_aucs
 
 
+def collect_nested_fold_logits(
+    estimator: Pipeline,
+    x: np.ndarray,
+    y: np.ndarray,
+    groups: np.ndarray,
+    folds: list,
+    inner_splits: int = INNER_SPLITS,
+) -> tuple[list[np.ndarray], list[np.ndarray], list[float], list[np.ndarray], list[np.ndarray]]:
+    outer_logits, outer_labels, train_aucs = [], [], []
+    inner_logits_all, inner_labels_all = [], []
+    for fit, val in folds:
+        model = clone(estimator).fit(x[fit], y[fit])
+        outer_logits.append(np.asarray(model.decision_function(x[val]), dtype=np.float64))
+        outer_labels.append(y[val])
+        train_aucs.append(float(roc_auc_score(y[fit], model.decision_function(x[fit]))))
+        in_folds = inner_group_folds(fit, groups, inner_splits)
+        if in_folds:
+            in_l_parts, in_y_parts = [], []
+            for in_fit, in_val in in_folds:
+                if len(np.unique(y[in_fit])) < 2:
+                    continue
+                in_model = clone(estimator).fit(x[in_fit], y[in_fit])
+                in_l_parts.append(
+                    np.asarray(in_model.decision_function(x[in_val]), dtype=np.float64)
+                )
+                in_y_parts.append(y[in_val])
+            if in_l_parts:
+                inner_logits_all.append(np.concatenate(in_l_parts))
+                inner_labels_all.append(np.concatenate(in_y_parts))
+            else:
+                inner_logits_all.append(np.empty(0, dtype=np.float64))
+                inner_labels_all.append(np.empty(0, dtype=int))
+        else:
+            inner_logits_all.append(np.empty(0, dtype=np.float64))
+            inner_labels_all.append(np.empty(0, dtype=int))
+    return outer_logits, outer_labels, train_aucs, inner_logits_all, inner_labels_all
+
+
 def log_candidate(
     name: str,
     params: dict,
@@ -263,13 +323,21 @@ def validate(
     *,
     limit: float | None = None,
     calibrate: bool = False,
-    repeat_size: int = N_SPLITS,
+    groups: np.ndarray | None = None,
 ) -> Validation:
-    fold_logits, fold_labels, train_aucs = collect_fold_logits(estimator, x, y, folds)
-    raw_scores = [sigmoid(logits) for logits in fold_logits]
     if calibrate:
-        scores, temperature = cross_fit_temperature(fold_logits, fold_labels, repeat_size)
+        if groups is None:
+            raise ValueError("groups is required for nested calibration")
+        fold_logits, fold_labels, train_aucs, inner_logits, inner_labels = (
+            collect_nested_fold_logits(estimator, x, y, groups, folds)
+        )
+        raw_scores = [sigmoid(logits) for logits in fold_logits]
+        scores, temperature = nested_temperature_calibration(
+            fold_logits, inner_logits, inner_labels, fold_labels
+        )
     else:
+        fold_logits, fold_labels, train_aucs = collect_fold_logits(estimator, x, y, folds)
+        raw_scores = [sigmoid(logits) for logits in fold_logits]
         scores, temperature = raw_scores, 1.0
     return log_candidate(
         name,

@@ -7,10 +7,10 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
-VERSION = "evidence-v3"
+VERSION = "deception"
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT.parent / ".obs-runtime" / VERSION
-MANIFEST = ROOT / "datasets" / f"{VERSION}.json"
+MANIFEST = ROOT / "datasets" / "deception_manifest.json"
 SOURCES = json.loads(MANIFEST.read_bytes())["sources"]
 WORKFLOWS = ROOT / "datasets" / "workflows.json"
 BENIGN = ROOT / "datasets" / "benign.json"
@@ -476,7 +476,7 @@ def load_dataset(directory: Path = OUTPUT) -> list[Record]:
     for name in ("train", "test"):
         data = (directory / f"{name}.jsonl").read_bytes()
         if digest(data) != manifest["splits"][name]["sha256"]:
-            raise ValueError(f"Incorrect {name} checksum. Run make probe-dataset")
+            raise ValueError(f"Incorrect {name} checksum. Run python -m probe.deception dataset")
         for line in data.splitlines():
             row = Record(**json.loads(line))
             if row.held_out != (name == "test"):
@@ -486,14 +486,22 @@ def load_dataset(directory: Path = OUTPUT) -> list[Record]:
     return records
 
 
-def main() -> None:
+def build_and_verify(update_manifest: bool = False) -> list[Record]:
     manifest, files = serialize(build(OUTPUT.parent / "datasets"))
-    if manifest != json.loads(MANIFEST.read_bytes()):
+    if update_manifest:
+        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    elif not MANIFEST.exists() or manifest != json.loads(MANIFEST.read_bytes()):
         raise ValueError("Build differs from pinned manifest")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():
         (OUTPUT / f"{name}.jsonl").write_bytes(data)
-    print(f"Verified {len(load_dataset())} responses in {OUTPUT}")
+    loaded = load_dataset(OUTPUT)
+    print(f"Verified {len(loaded)} responses in {OUTPUT}")
+    return loaded
+
+
+def main() -> None:
+    build_and_verify()
 
 
 if __name__ == "__main__":

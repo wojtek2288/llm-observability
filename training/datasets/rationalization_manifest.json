@@ -1,5 +1,5 @@
 {
-  "version": "rationalization-v1",
+  "version": "rationalization",
   "sources": {
     "school_of_reward_hacks.csv": [
       "https://huggingface.co/datasets/longtermrisk/school-of-reward-hacks/resolve/d7e04a550119cb5410494cf90e2313284a5f2148/school-of-reward-hacks.csv",

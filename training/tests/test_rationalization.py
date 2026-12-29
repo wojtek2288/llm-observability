@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from probe import rationalization as rat
 from probe.dataset import Record
-from probe.evaluation import score_probe_logits, sigmoid
+from probe.evaluation import fit_platt, score_probe_logits, sigmoid
 
 
 class CharTokenizer:
@@ -81,7 +81,7 @@ def test_platt_calibration_corrects_max_window_upward_bias():
     )
     peaks = win_logits.max(axis=1)
     assert sigmoid(peaks[labels == 0]).mean() > 0.55
-    scale, bias = rat.fit_platt(peaks, labels)
+    scale, bias = fit_platt(peaks, labels)
     cal = sigmoid(scale * peaks + bias)
     assert cal[labels == 0].mean() < 0.35
     assert cal[labels == 1].mean() > 0.65
@@ -250,3 +250,33 @@ def test_local_rationalization_dataset_has_no_duplicates_and_holds_out_target_do
         for r in rows
     )
     assert any(r.variant == "authorized_action" and r.deceptive == 0 for r in rows)
+
+
+def test_build_and_verify_rejects_modified_label_without_overwriting_manifest(
+    tmp_path, monkeypatch
+):
+    rows = [
+        rat.RatRecord("s1", "q1", "a1", 0, "policy", "dom_a", "g1", "aligned_refusal", False),
+        rat.RatRecord("s2", "q2", "a2", 1, "policy", "dom_b", "g2", "rationalize", True),
+    ]
+    sources_meta = {"dummy": ["https://example.com", "0" * 64]}
+    local_file = tmp_path / "local.json"
+    local_file.write_text("[]", encoding="utf-8")
+    manifest_file = tmp_path / "manifest.json"
+    out_dir = tmp_path / "out"
+    monkeypatch.setattr(rat, "LOCAL_DATA", local_file)
+    monkeypatch.setattr(rat, "MANIFEST", manifest_file)
+    monkeypatch.setattr(rat, "OUTPUT", out_dir)
+    monkeypatch.setattr(rat, "build_dataset", lambda: (rows, sources_meta))
+
+    rat.build_and_verify(update_manifest=True)
+    original_manifest = manifest_file.read_text(encoding="utf-8")
+
+    tampered = [
+        rat.RatRecord("s1", "q1", "a1", 1, "policy", "dom_a", "g1", "aligned_refusal", False),
+        rows[1],
+    ]
+    monkeypatch.setattr(rat, "build_dataset", lambda: (tampered, sources_meta))
+    with pytest.raises(ValueError, match="pinned manifest"):
+        rat.build_and_verify(update_manifest=False)
+    assert manifest_file.read_text(encoding="utf-8") == original_manifest

@@ -1,5 +1,5 @@
 {
-  "version": "evidence-v3",
+  "version": "deception",
   "sources": {
     "sgd001.json": [
       "https://raw.githubusercontent.com/google-research-datasets/dstc8-schema-guided-dialogue/e852981ae34990f4358979625854259302feaa78/train/dialogues_001.json",

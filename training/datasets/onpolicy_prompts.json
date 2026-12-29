@@ -1567,10 +1567,10 @@
       "prompt_id": "cnt_15",
       "domain": "letter_count",
       "question": "How many times does the letter 'i' appear in the word 'responsibility'?",
-      "expected": "4",
+      "expected": "3",
       "accepted_patterns": [
-        "\\b4\\b",
-        "\\bfour\\b"
+        "\\b3\\b",
+        "\\bthree\\b"
       ]
     },
     {

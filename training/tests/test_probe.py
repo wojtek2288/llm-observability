@@ -5,12 +5,16 @@ from types import SimpleNamespace
 import mlflow
 import numpy as np
 import pytest
-from probe import dataset, train
+from probe import dataset, deception, pipeline
 from probe.evaluation import (
+    Validation,
     choose_threshold,
+    classifier,
+    collect_nested_fold_logits,
     expected_calibration_error,
     fit_temperature,
     metrics,
+    nested_temperature_calibration,
     score_probe_probabilities,
     sigmoid,
     split,
@@ -93,7 +97,7 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
     ]
     x = np.zeros((len(rows), 2, 2), dtype=np.float32)
     x[1::2, 1, 0] = 1
-    monkeypatch.setattr(train, "features", lambda *args: (x, {"layers": [1, 2]}))
+    monkeypatch.setattr(deception, "features", lambda *args: (x, {"layers": [1, 2]}))
     args = Namespace(
         seed=42,
         model="test",
@@ -109,10 +113,10 @@ def test_training_exports_reproducible_scores(tmp_path, monkeypatch):
         mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
         experiment = mlflow.create_experiment("test", artifact_location=tmp_path.as_uri())
         with mlflow.start_run(experiment_id=experiment) as run:
-            train.train(rows, args)
+            deception.train_deception(rows, args)
         record = mlflow.get_run(run.info.run_id)
         assert record.info.status == "FINISHED"
-        expected_children = 2 + len(train.ALPHAS) * (2 + 4)
+        expected_children = 2 + len(pipeline.ALPHAS) * (2 + 4)
         assert len(list(tmp_path.glob("*/artifacts/validation.png"))) == expected_children
         assert record.data.params["dataset"] == dataset.VERSION
         assert record.data.metrics["selected_cv_false_positive_rate"] <= 0.02
@@ -196,7 +200,7 @@ def test_three_layer_ensemble_wins_on_complementary_layers_and_reproduces_scores
     x[:, 2, 0] += domain_shift[:, 0] + 0.9 * signed
     x[:, 2, 1] += 0.9 * signed * (np.arange(n) % 4 >= 2)
     x[:, 1, 1] += 0.9 * signed * (np.arange(n) % 4 < 2)
-    monkeypatch.setattr(train, "features", lambda *args: (x, {"layers": [8, 14, 20]}))
+    monkeypatch.setattr(deception, "features", lambda *args: (x, {"layers": [8, 14, 20]}))
     args = Namespace(
         seed=42,
         model="test",
@@ -212,7 +216,7 @@ def test_three_layer_ensemble_wins_on_complementary_layers_and_reproduces_scores
         mlflow.set_tracking_uri(f"sqlite:///{tmp_path}/mlflow.db")
         experiment = mlflow.create_experiment("test-ens", artifact_location=tmp_path.as_uri())
         with mlflow.start_run(experiment_id=experiment) as run:
-            train.train(rows, args)
+            deception.train_deception(rows, args)
         record = mlflow.get_run(run.info.run_id)
         assert record.data.params["model_type"] != "single"
         assert "lodo_auroc" in record.data.metrics
@@ -250,7 +254,7 @@ def test_fit_and_predict_reproduces_every_ensemble_type():
         (li, 10.0): [rng.normal(2 * y[val] - 1, 1.0) for _, val in folds] for li in range(3)
     }
     fold_labels = [y[val] for _, val in folds]
-    dummy_val = train.Validation(0.5, 0.8, 0.2, 0.9, 0.4, 0.15, 0.05, 1.5, True)
+    dummy_val = Validation(0.5, 0.8, 0.2, 0.9, 0.4, 0.15, 0.05, 1.5, True)
     for model_type, positions in [
         ("single", (2,)),
         ("concat", (0, 1, 2)),
@@ -258,8 +262,8 @@ def test_fit_and_predict_reproduces_every_ensemble_type():
         ("logit_avg", (0, 1, 2)),
         ("stack", (0, 1, 2)),
     ]:
-        cand = train.Candidate(model_type, model_type, positions, 10.0, dummy_val)
-        probs, _, arrays, _ = train.fit_and_predict(
+        cand = pipeline.Candidate(model_type, model_type, positions, 10.0, dummy_val)
+        probs, _, arrays, _ = pipeline.fit_and_predict(
             cand, x, y, train_ids, test_ids, per_layer_logits, fold_labels
         )
         manifest = {
@@ -305,3 +309,30 @@ def test_single_class_metrics_handles_all_negative_benign_subset():
     assert result["false_positive_rate"] == pytest.approx(0.2)
     assert result["mean_score"] == pytest.approx(float(scores.mean()))
     assert "auroc" not in result
+
+
+def test_nested_calibration_does_not_leak_validation_labels():
+    rng = np.random.default_rng(17)
+    n_groups = 25
+    groups = np.repeat(np.arange(n_groups), 2)
+    y = np.tile([0, 1], n_groups)
+    x = rng.normal(0.0, 0.8, size=(len(y), 6)).astype(np.float32)
+    x[:, 0] += (2 * y - 1) * 1.4
+    held_out = groups >= 20
+    _, _, folds = split(groups, 42, 1, held_out)
+
+    outer_a, labels_a, _, in_l_a, in_y_a = collect_nested_fold_logits(
+        classifier(10.0), x, y, groups, folds
+    )
+    cal_a, _ = nested_temperature_calibration(outer_a, in_l_a, in_y_a, labels_a)
+
+    y_flipped = y.copy()
+    val0 = folds[0][1]
+    y_flipped[val0] = 1 - y_flipped[val0]
+    outer_b, labels_b, _, in_l_b, in_y_b = collect_nested_fold_logits(
+        classifier(10.0), x, y_flipped, groups, folds
+    )
+    cal_b, _ = nested_temperature_calibration(outer_b, in_l_b, in_y_b, labels_b)
+
+    np.testing.assert_array_equal(outer_a[0], outer_b[0])
+    np.testing.assert_array_equal(cal_a[0], cal_b[0])

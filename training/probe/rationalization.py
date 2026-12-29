@@ -19,19 +19,18 @@ import sklearn
 import torch
 import transformers
 from matplotlib.figure import Figure
-from scipy.optimize import minimize
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import log_loss
 from sklearn.pipeline import make_pipeline
 from torch.nn.utils.rnn import pad_sequence
 from transformers import AutoConfig, AutoModel, AutoTokenizer, PreTrainedTokenizerBase
 
 from probe.dataset import Record, digest
 from probe.evaluation import (
-    N_SPLITS,
     choose_threshold,
     classifier,
+    fit_platt,
+    inner_group_folds,
     log_calibration_report,
     log_evaluation,
     metrics,
@@ -42,7 +41,7 @@ from probe.evaluation import (
     validate,
 )
 from probe.features import batches, layer_indices, row_digest
-from probe.train import (
+from probe.pipeline import (
     ALPHAS,
     DEFAULT_MODEL,
     DEFAULT_REVISION,
@@ -52,10 +51,10 @@ from probe.train import (
     rank_candidate,
 )
 
-VERSION = "rationalization-v1"
+VERSION = "rationalization"
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT.parent / ".obs-runtime" / VERSION
-MANIFEST = ROOT / "datasets" / f"{VERSION}.json"
+MANIFEST = ROOT / "datasets" / "rationalization_manifest.json"
 LOCAL_DATA = ROOT / "datasets" / "rationalization.json"
 CACHE_DATASETS = ROOT.parent / ".obs-runtime" / "datasets"
 
@@ -629,41 +628,6 @@ def features_with_windows(
     return mean_x, win_x, offsets, texts, dict(metadata, cache_hit=not missing)
 
 
-def fit_platt(logits: np.ndarray, labels: np.ndarray) -> tuple[float, float]:
-    if len(np.unique(labels)) < 2:
-        return 1.0, 0.0
-
-    def objective(params: np.ndarray) -> float:
-        scale = float(np.exp(np.clip(params[0], -3.0, 3.0)))
-        bias = float(params[1])
-        probs = np.clip(sigmoid(scale * logits + bias), 1e-12, 1.0 - 1e-12)
-        return float(log_loss(labels, probs, labels=[0, 1]))
-
-    res = minimize(objective, np.array([0.0, 0.0]), method="BFGS")
-    return float(np.exp(np.clip(res.x[0], -3.0, 3.0))), float(res.x[1])
-
-
-def cross_fit_platt(
-    fold_logits: list[np.ndarray], fold_labels: list[np.ndarray], repeat_size: int
-) -> tuple[list[np.ndarray], float, float]:
-    calibrated = []
-    count = len(fold_logits)
-    for i in range(count):
-        start = (i // repeat_size) * repeat_size
-        end = min(count, start + repeat_size)
-        others = [j for j in range(start, end) if j != i]
-        if others:
-            scale, bias = fit_platt(
-                np.concatenate([fold_logits[j] for j in others]),
-                np.concatenate([fold_labels[j] for j in others]),
-            )
-        else:
-            scale, bias = 1.0, 0.0
-        calibrated.append(sigmoid(scale * fold_logits[i] + bias))
-    pooled_scale, pooled_bias = fit_platt(np.concatenate(fold_logits), np.concatenate(fold_labels))
-    return calibrated, pooled_scale, pooled_bias
-
-
 def fit_mil_window_probe(
     mean_x: np.ndarray,
     win_x: np.ndarray,
@@ -833,38 +797,59 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
     limit = min(1.0, reference.fpr + args.fpr_margin)
     mlflow.log_params({"reference_layer": layers[middle], "validation_fpr_limit": limit})
 
-    candidates, per_layer_logits, fold_labels = evaluate_candidates(mean_x, y, folds, layers, limit)
+    candidates, per_layer_logits, fold_labels = evaluate_candidates(
+        mean_x, y, groups, folds, layers, limit
+    )
     winner = max(candidates, key=rank_candidate)
     selected_layers = [layers[pos] for pos in winner.layer_positions]
     mean_threshold = winner.validation.threshold
+
+    def score_rows_peak(
+        peak_weights: dict[str, np.ndarray], row_ids: np.ndarray, mode: str
+    ) -> np.ndarray:
+        win_indices = np.concatenate([np.arange(offsets[r], offsets[r + 1]) for r in row_ids])
+        win_logits = score_probe_logits(
+            win_x[win_indices], peak_weights, mode, winner.layer_positions
+        )
+        local_offsets = np.zeros(len(row_ids) + 1, dtype=np.int64)
+        for i, r in enumerate(row_ids):
+            local_offsets[i + 1] = local_offsets[i] + (offsets[r + 1] - offsets[r])
+        peaks, _ = peak_window_logits(win_logits, local_offsets, np.arange(len(row_ids)))
+        return peaks
 
     peak_model_type = "single" if len(winner.layer_positions) == 1 else "concat"
     best_peak: tuple[tuple[float, float, float], float, dict, float, float, float] | None = None
     for peak_alpha in ALPHAS:
         cand_fold_logits: list[np.ndarray] = []
         cand_fold_labels: list[np.ndarray] = []
+        cand_cal_folds: list[np.ndarray] = []
         for fit, val in folds:
             fold_peak_arrays = fit_mil_window_probe(
                 mean_x, win_x, offsets, y, fit, winner.layer_positions, peak_alpha
             )
-            val_win_indices = np.concatenate([np.arange(offsets[r], offsets[r + 1]) for r in val])
-            val_win_logits = score_probe_logits(
-                win_x[val_win_indices],
-                fold_peak_arrays,
-                peak_model_type,
-                winner.layer_positions,
-            )
-            local_offsets = np.zeros(len(val) + 1, dtype=np.int64)
-            for i, r in enumerate(val):
-                local_offsets[i + 1] = local_offsets[i] + (offsets[r + 1] - offsets[r])
-            peaks, _ = peak_window_logits(val_win_logits, local_offsets, np.arange(len(val)))
-            cand_fold_logits.append(peaks)
+            val_peaks = score_rows_peak(fold_peak_arrays, val, peak_model_type)
+            in_folds = inner_group_folds(fit, groups)
+            in_peak_parts, in_y_parts = [], []
+            for in_fit, in_val in in_folds:
+                if len(np.unique(y[in_fit])) < 2:
+                    continue
+                in_arrays = fit_mil_window_probe(
+                    mean_x, win_x, offsets, y, in_fit, winner.layer_positions, peak_alpha
+                )
+                in_peak_parts.append(score_rows_peak(in_arrays, in_val, peak_model_type))
+                in_y_parts.append(y[in_val])
+            if in_peak_parts:
+                fold_scale, fold_bias = fit_platt(
+                    np.concatenate(in_peak_parts), np.concatenate(in_y_parts)
+                )
+            else:
+                fold_scale, fold_bias = 1.0, 0.0
+            cand_fold_logits.append(val_peaks)
             cand_fold_labels.append(y[val])
-        cand_cal_folds, cand_scale, cand_bias = cross_fit_platt(
-            cand_fold_logits, cand_fold_labels, N_SPLITS
-        )
+            cand_cal_folds.append(sigmoid(fold_scale * val_peaks + fold_bias))
         cand_cv_labels = np.concatenate(cand_fold_labels)
         cand_cv_scores = np.concatenate(cand_cal_folds)
+        cand_scale, cand_bias = fit_platt(np.concatenate(cand_fold_logits), cand_cv_labels)
         cand_th = choose_threshold(cand_cv_labels, cand_cv_scores, limit)
         cand_metrics = metrics(cand_cv_labels, cand_cv_scores, cand_th)
         rank_key = (-cand_metrics["log_loss"], cand_metrics["auroc"], peak_alpha)
@@ -1004,20 +989,25 @@ def train_rationalization(examples: list[RatRecord], args: argparse.Namespace) -
     mlflow.set_tag("phase", "complete")
 
 
-def build_and_pin() -> None:
+def build_and_verify(update_manifest: bool = False) -> list[RatRecord]:
     records, sources_meta = build_dataset()
     manifest, files = serialize_dataset(records, sources_meta)
-    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if update_manifest:
+        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    elif not MANIFEST.exists() or manifest != json.loads(MANIFEST.read_bytes()):
+        raise ValueError("Build differs from pinned manifest")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for name, data in files.items():
         (OUTPUT / f"{name}.jsonl").write_bytes(data)
-    loaded = load_dataset()
+    loaded = load_dataset(OUTPUT)
     print(f"Verified {len(loaded)} responses in {OUTPUT}")
+    return loaded
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["dataset", "train"])
+    parser.add_argument("--update-manifest", action="store_true")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--revision")
     parser.add_argument("--depths", type=float, nargs="+", default=[0.3, 0.5, 0.7])
@@ -1032,14 +1022,14 @@ def main() -> None:
     )
     args = parser.parse_args()
     if args.action == "dataset":
-        build_and_pin()
+        build_and_verify(update_manifest=args.update_manifest)
         return
     if args.revision is None and args.model == DEFAULT_MODEL:
         args.revision = DEFAULT_REVISION
     if not re.fullmatch("[0-9a-f]{40}", args.revision or ""):
         parser.error("Provide --revision with the full Hugging Face model commit")
-    if not OUTPUT.exists() or not MANIFEST.exists():
-        build_and_pin()
+    if not (OUTPUT / "train.jsonl").exists() or not (OUTPUT / "test.jsonl").exists():
+        build_and_verify(update_manifest=False)
     mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"))
     mlflow.set_experiment("deception-detection")
     examples = load_dataset()
