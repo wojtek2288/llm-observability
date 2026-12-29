@@ -75,6 +75,18 @@ def test_extract_token_events_without_logprobs_and_reasoning() -> None:
     assert events[0].token == "step"
     assert events[0].logprob is None
 
+    vllm_reasoning_payload = orjson.dumps(
+        {
+            "model": "Nanbeige/Nanbeige4.3-3B-INT4",
+            "choices": [{"delta": {"reasoning": "think"}, "finish_reason": None}],
+        }
+    )
+    vllm_events = extract_token_events(vllm_reasoning_payload, _context(), timestamp_ns=3_500)
+    assert len(vllm_events) == 1
+    assert vllm_events[0].token == "think"
+    assert vllm_events[0].model == "Nanbeige/Nanbeige4.3-3B-INT4"
+    assert vllm_events[0].logprob is None
+
     completion_payload = orjson.dumps({"choices": [{"text": "world", "finish_reason": "stop"}]})
     comp_events = extract_token_events(completion_payload, _context(), timestamp_ns=4_000)
     assert len(comp_events) == 1

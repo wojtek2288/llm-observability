@@ -115,7 +115,24 @@ Validated on every run of `make check` (`benchmarks/bench_hotpath.py`, 10 stream
 
 ### 1. Run Proxy + Provisioned Prometheus & Grafana Stack
 
-Start the proxy against a local OpenAI-compatible server (`http://127.0.0.1:8080` by default) with `0.0.0.0` binding so Dockerized Prometheus can scrape it:
+Start a local OpenAI-compatible server on port `8080` (for example `vLLM` with `Nanbeige/Nanbeige4.3-3B-INT4` on a 6 GB Turing GPU):
+
+```bash
+vllm serve Nanbeige/Nanbeige4.3-3B-INT4 \
+  --trust-remote-code \
+  --dtype float16 \
+  --host 0.0.0.0 \
+  --port 8080 \
+  --max-model-len 4096 \
+  --max-num-batched-tokens 1024 \
+  --max-num-seqs 1 \
+  --gpu-memory-utilization 0.88 \
+  --kv-cache-memory 800000000 \
+  --enforce-eager \
+  --reasoning-parser qwen3
+```
+
+Then start the proxy against `http://127.0.0.1:8080` with `0.0.0.0` binding so Dockerized Prometheus can scrape it:
 
 ```bash
 uv sync
@@ -156,15 +173,16 @@ make obs-up FULL=1 LANGFUSE_ONLY=1
 ```bash
 curl -N http://127.0.0.1:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "X-LLM-Obs-Tag-Quant: Q4_K_M" \
+  -H "X-LLM-Obs-Tag-Quant: INT4" \
   -H "X-LLM-Obs-Tag-Experiment: factual_recall" \
   -d '{
-    "model": "Qwen3.5-4B-Q4_K_M.gguf",
+    "model": "Nanbeige/Nanbeige4.3-3B-INT4",
     "messages": [{"role": "user", "content": "What is the capital of France?"}],
     "max_tokens": 32,
     "stream": true,
     "logprobs": true,
-    "top_logprobs": 5
+    "top_logprobs": 5,
+    "chat_template_kwargs": {"enable_thinking": false}
   }'
 ```
 

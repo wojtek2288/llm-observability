@@ -138,6 +138,10 @@ def extract_token_events(
             raw_reasoning = delta.get("reasoning_content")
             if isinstance(raw_reasoning, str) and raw_reasoning:
                 token_text = raw_reasoning
+            else:
+                raw_vllm_reasoning = delta.get("reasoning")
+                if isinstance(raw_vllm_reasoning, str) and raw_vllm_reasoning:
+                    token_text = raw_vllm_reasoning
     else:
         raw_text = choice.get("text")
         if isinstance(raw_text, str) and raw_text:
