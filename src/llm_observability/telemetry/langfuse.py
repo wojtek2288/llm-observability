@@ -13,7 +13,12 @@ import httpx
 import orjson
 
 from llm_observability.config import LangfuseSettings
-from llm_observability.domain.events import AnomalyEvent, StreamSummary, TokenMetrics
+from llm_observability.domain.events import (
+    AnomalyEvent,
+    MisalignmentResult,
+    StreamSummary,
+    TokenMetrics,
+)
 
 logger = logging.getLogger("llm_observability.langfuse")
 
@@ -35,7 +40,7 @@ class _PendingStream:
 
 @dataclass(slots=True, frozen=True)
 class _ExportBatch:
-    otel_body: bytes
+    otel_body: bytes | None
     scores_body: bytes | None
 
 
@@ -170,6 +175,8 @@ class LangfuseSink:
                 pending.tokens_truncated = True
 
     async def emit_anomaly(self, event: AnomalyEvent) -> None:
+        if event.reason == "goal_driven_misalignment":
+            return
         pending = self._get_or_create_pending(event.request_id)
         pending.anomalies.append(
             {
@@ -182,7 +189,18 @@ class LangfuseSink:
 
     async def emit_summary(self, summary: StreamSummary) -> None:
         pending = self._pending.pop(summary.request_id, None) or _PendingStream()
-        batch = self._build_export_batch(summary, pending)
+        self._enqueue(self._build_export_batch(summary, pending))
+
+    async def emit_misalignment(self, result: MisalignmentResult) -> None:
+        scores = self._build_scores(
+            derive_otel_trace_id(result.request_id),
+            derive_otel_span_id(result.request_id),
+            time.time_ns(),
+            result.scores(),
+        )
+        self._enqueue(_ExportBatch(otel_body=None, scores_body=scores))
+
+    def _enqueue(self, batch: _ExportBatch) -> None:
         self._ensure_sender()
         try:
             self._send_queue.put_nowait(batch)
@@ -244,7 +262,7 @@ class LangfuseSink:
             attributes.append(_attr_str("langfuse.observation.input", serialized_input))
 
         if self._settings.capture_output:
-            output_text = "".join(pending.tokens)
+            output_text = summary.output_text or "".join(pending.tokens)
             attributes.append(_attr_str("langfuse.trace.output", output_text))
             attributes.append(_attr_str("langfuse.observation.output", output_text))
 
@@ -334,6 +352,15 @@ class LangfuseSink:
         for metric_key, metric_value in summary.values.items():
             score_values[metric_key] = metric_value
 
+        return _ExportBatch(
+            otel_body=orjson.dumps(otel_payload),
+            scores_body=self._build_scores(trace_id, span_id, end_ns, score_values),
+        )
+
+    @staticmethod
+    def _build_scores(
+        trace_id: str, span_id: str, end_ns: int, score_values: dict[str, float]
+    ) -> bytes | None:
         score_timestamp = _ns_to_iso8601(end_ns)
         score_events: list[dict[str, Any]] = []
         for score_name, score_value in sorted(score_values.items()):
@@ -356,26 +383,26 @@ class LangfuseSink:
                 }
             )
 
-        scores_body = orjson.dumps({"batch": score_events}) if score_events else None
-        return _ExportBatch(otel_body=orjson.dumps(otel_payload), scores_body=scores_body)
+        return orjson.dumps({"batch": score_events}) if score_events else None
 
     async def _send_batch(self, batch: _ExportBatch) -> None:
         ok = True
-        try:
-            otel_resp = await self._client.post(
-                "/api/public/otel/v1/traces",
-                content=batch.otel_body,
-            )
-            if not (200 <= otel_resp.status_code < 300):
-                ok = False
-                logger.warning(
-                    "Langfuse OTLP trace export failed with status %s: %s",
-                    otel_resp.status_code,
-                    otel_resp.text[:300],
+        if batch.otel_body is not None:
+            try:
+                otel_resp = await self._client.post(
+                    "/api/public/otel/v1/traces",
+                    content=batch.otel_body,
                 )
-        except httpx.HTTPError as exc:
-            ok = False
-            logger.warning("Langfuse OTLP trace export error: %s", exc)
+                if not (200 <= otel_resp.status_code < 300):
+                    ok = False
+                    logger.warning(
+                        "Langfuse OTLP trace export failed with status %s: %s",
+                        otel_resp.status_code,
+                        otel_resp.text[:300],
+                    )
+            except httpx.HTTPError as exc:
+                ok = False
+                logger.warning("Langfuse OTLP trace export error: %s", exc)
 
         if ok and batch.scores_body is not None:
             try:

@@ -1,5 +1,6 @@
 from llm_observability.domain.events import (
     AnomalyEvent,
+    MisalignmentResult,
     StreamContext,
     StreamSummary,
     TokenEvent,
@@ -10,6 +11,7 @@ from llm_observability.domain.events import (
 
 __all__ = [
     "AnomalyEvent",
+    "MisalignmentResult",
     "StreamContext",
     "StreamSummary",
     "TokenEvent",

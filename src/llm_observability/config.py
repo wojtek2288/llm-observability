@@ -34,6 +34,15 @@ class ObservabilitySettings(BaseModel):
     trace_store_max_anomalies: int = 500
 
 
+class MisalignmentSettings(BaseModel):
+    enabled: bool = False
+    base_url: str = "http://127.0.0.1:8091"
+    timeout_seconds: float = Field(default=10.0, gt=0, allow_inf_nan=False)
+    queue_maxsize: int = Field(default=32, ge=1)
+    max_chars: int = Field(default=16384, ge=1)
+    threshold: float | None = Field(default=None, ge=0, le=1)
+
+
 class LangfuseSettings(BaseModel):
     enabled: bool = False
     host: str = "http://127.0.0.1:3002"
@@ -61,3 +70,4 @@ class Settings(BaseSettings):
     telemetry: TelemetrySettings = Field(default_factory=TelemetrySettings)
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
     langfuse: LangfuseSettings = Field(default_factory=LangfuseSettings)
+    misalignment: MisalignmentSettings = Field(default_factory=MisalignmentSettings)

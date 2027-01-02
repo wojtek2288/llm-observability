@@ -11,14 +11,18 @@ from llm_observability.domain.events import (
 
 
 class SSEDecoder:
-    __slots__ = ("_buffer",)
+    __slots__ = ("_buffer", "done")
 
     def __init__(self) -> None:
         self._buffer = bytearray()
+        self.done = False
 
     def feed(self, chunk: bytes) -> list[bytes]:
         if not chunk:
             return []
+        if not self._buffer and chunk.endswith(b"\n\n") and chunk.find(b"\n") == len(chunk) - 2:
+            payload = self._parse_line(chunk[:-2])
+            return [payload] if payload is not None else []
         self._buffer.extend(chunk)
         payloads: list[bytes] = []
         while True:
@@ -40,18 +44,73 @@ class SSEDecoder:
         payload = self._parse_line(line)
         return [payload] if payload is not None else []
 
-    @staticmethod
-    def _parse_line(line: bytes) -> bytes | None:
+    def _parse_line(self, line: bytes) -> bytes | None:
         if line.endswith(b"\r"):
             line = line[:-1]
         if not line.startswith(b"data:"):
             return None
-        data = line[5:]
-        if data.startswith(b" "):
-            data = data[1:]
-        if not data or data == b"[DONE]":
+        data = line[6:] if line.startswith(b"data: ") else line[5:]
+        if data == b"[DONE]":
+            self.done = True
             return None
-        return data
+        return data or None
+
+
+class AnswerCapture:
+    __slots__ = ("finished", "parts", "remaining")
+
+    def __init__(self, max_chars: int):
+        self.parts: list[str] = []
+        self.remaining = max_chars
+        self.finished = False
+
+    def invalidate(self) -> None:
+        self.remaining = -1
+        self.parts.clear()
+
+    def add(self, choice: dict[str, Any]) -> None:
+        if self.remaining < 0:
+            return
+        if choice.get("index", 0) != 0:
+            self.invalidate()
+            return
+        reason = choice.get("finish_reason")
+        if reason is not None:
+            if reason not in ("stop", "length"):
+                self.invalidate()
+                return
+            self.finished = True
+        message = choice.get("delta") if "delta" in choice else choice.get("message")
+        if isinstance(message, dict):
+            if message.get("tool_calls") or message.get("function_call"):
+                self.invalidate()
+                return
+            reasoning = message.get("reasoning_content") or message.get("reasoning")
+            if reasoning:
+                self._append(reasoning)
+            self._append(message.get("content"))
+        elif "text" in choice:
+            self._append(choice.get("text"))
+        elif isinstance(choice.get("logprobs"), dict):
+            items = choice["logprobs"].get("content")
+            if isinstance(items, list):
+                for item in items:
+                    if not isinstance(item, dict) or not isinstance(item.get("token"), str):
+                        self.invalidate()
+                        return
+                    self._append(item["token"])
+
+    def _append(self, text: Any) -> None:
+        if text is None or text == "":
+            return
+        if not isinstance(text, str) or len(text) > self.remaining:
+            self.invalidate()
+            return
+        self.remaining -= len(text)
+        self.parts.append(text)
+
+    def answer(self) -> str:
+        return "".join(self.parts)
 
 
 def _parse_top_logprobs(raw: Any) -> tuple[TopLogprob, ...]:
@@ -63,11 +122,11 @@ def _parse_top_logprobs(raw: Any) -> tuple[TopLogprob, ...]:
             continue
         token = entry.get("token")
         logprob = entry.get("logprob")
-        if not isinstance(token, str) or not isinstance(logprob, int | float):
+        if not isinstance(token, str) or not isinstance(logprob, (float, int)):
             continue
         raw_id = entry.get("id")
         token_id = raw_id if isinstance(raw_id, int) else None
-        parsed.append(TopLogprob(token=token, logprob=float(logprob), token_id=token_id))
+        parsed.append(TopLogprob(token, float(logprob), token_id))
     return tuple(parsed)
 
 
@@ -75,19 +134,33 @@ def extract_token_events(
     payload: bytes,
     context: StreamContext,
     timestamp_ns: int,
+    capture: AnswerCapture | None = None,
 ) -> list[TokenEvent]:
     try:
         data = orjson.loads(payload)
     except orjson.JSONDecodeError:
+        if capture is not None:
+            capture.invalidate()
         return []
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or data.get("error") is not None:
+        if capture is not None:
+            capture.invalidate()
         return []
     choices = data.get("choices")
     if not isinstance(choices, list) or not choices:
+        if capture is not None and choices != []:
+            capture.invalidate()
         return []
     choice = choices[0]
     if not isinstance(choice, dict):
+        if capture is not None:
+            capture.invalidate()
         return []
+    if capture is not None:
+        if len(choices) == 1:
+            capture.add(choice)
+        else:
+            capture.invalidate()
 
     raw_model = data.get("model")
     model = raw_model if isinstance(raw_model, str) and raw_model else context.model
@@ -104,7 +177,7 @@ def extract_token_events(
                     continue
                 token = item.get("token")
                 logprob_val = item.get("logprob")
-                if not isinstance(token, str) or not isinstance(logprob_val, int | float):
+                if not isinstance(token, str) or not isinstance(logprob_val, (float, int)):
                     continue
                 raw_id = item.get("id")
                 token_id = raw_id if isinstance(raw_id, int) else None

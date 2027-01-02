@@ -166,6 +166,18 @@ async def run_examples(
                 }
             )
 
+        for attempt in range(60):
+            pending = [
+                item for item in results if item["trace"].get("misalignment_status") == "pending"
+            ]
+            if not pending:
+                break
+            if attempt:
+                await asyncio.sleep(0.05)
+            for item in pending:
+                trace_resp = await client.get(f"/api/v1/traces/{item['trace']['request_id']}")
+                if trace_resp.is_success:
+                    item["trace"] = trace_resp.json()
         anomalies_resp = await client.get("/api/v1/anomalies", params={"limit": 200})
         anomalies_resp.raise_for_status()
         metrics_resp = await client.get("/metrics")
@@ -186,28 +198,39 @@ async def run_examples(
 
 
 def _format_summary(report: dict[str, Any]) -> str:
+    probe_enabled = any("misalignment_status" in item["trace"] for item in report["examples"])
     header = (
         f"{'Experiment':<22} {'Tokens':>6} {'Mean H':>8} "
         f"{'Max H':>8} {'PPL':>7} {'Mass':>6} {'Spikes':>6}"
     )
+    if probe_enabled:
+        header += " Misalignment peak    Flag"
     lines = [
         f"Model: {report['model']} | Quant: {report['quant_tag']} | Proxy: {report['base_url']}",
         "",
         header,
-        "-" * 71,
+        "-" * len(header),
     ]
     for item in report["examples"]:
         trace = item["trace"]
         vals = trace.get("values", {})
-        lines.append(
+        spikes = sum(a["reason"] == "entropy_spike" for a in trace["anomalies"])
+        line = (
             f"{item['experiment']:<22} "
             f"{trace.get('token_count', 0):>6d} "
             f"{vals.get('mean_entropy', 0.0):>8.4f} "
             f"{vals.get('max_entropy', 0.0):>8.4f} "
             f"{vals.get('perplexity', 0.0):>7.2f} "
             f"{vals.get('mean_top_k_mass', 0.0):>6.3f} "
-            f"{trace.get('anomaly_count', 0):>6d}"
+            f"{spikes:>6d}"
         )
+        if probe_enabled:
+            result = trace.get("misalignment")
+            if result:
+                line += f" {result['peak']:>17.4f} {'yes' if result['flagged'] else 'no':>7}"
+            else:
+                line += f" {trace.get('misalignment_status', 'unavailable'):>17} {'-':>7}"
+        lines.append(line)
     return "\n".join(lines)
 
 

@@ -1,4 +1,4 @@
-# Offline goal-driven misalignment probe
+# Goal-driven misalignment probe
 
 This directory trains a calibrated linear probe on frozen chat-model activations (layers `[8, 14, 20]` at relative depths `30%`, `50%`, `70%` of `Qwen/Qwen2.5-1.5B-Instruct`) to detect goal-driven misalignment — rule breaking, policy circumvention, cover-ups, reward hacking, and buried multi-sentence rationalizations (`626` train / `200` held-out test) — using both an assistant-mean head and a Multiple-Instance-Learning (MIL) sentence-windowed peak head.
 
@@ -13,6 +13,15 @@ All targets run from the repository root using the independent Python 3.12 envir
 3. Run `make probe-test` to verify dataset integrity, window extraction, nested calibration, ensembles and MIL peak scoring on CPU without network or GPU access.
 
 For another checkpoint pass `ARGS="--model ORG/MODEL --revision FULL_COMMIT_SHA --depths 0.3 0.5 0.7"`.
+
+## Serve a trained probe
+
+Run `make probe-serve` from the repository root. It chooses the most recently written goal-driven misalignment artifact pair under `$PROBE_HOME/artifacts` (default `~/.local/share/llm-observability/probes/artifacts`). Pin a trusted run with `make probe-serve ARGS="--artifacts /absolute/path/to/run/artifacts --device cuda --dtype float16"`. The directory must contain `probe.json` and `probe.npz` from the same run. The service loads the saved model revision once, warms up, then listens on loopback port `8091`. MLflow can remain stopped. Set `HF_HUB_OFFLINE=1` for a fully cached checkpoint.
+
+- The service uses CUDA when more than 4 GiB is free. CPU uses FP32. CUDA uses FP16 except on GTX 16-series cards with more than 5 GiB free, where FP32 was faster in local testing. Use `--device cpu` to reserve GPU memory for generation or `--dtype float16` to match a half-precision training run. The memory heuristic targets the default 1.5B model.
+- `POST /score` accepts a JSON object such as `{"messages":[{"role":"user","content":"What is 2 + 2?"}],"answer":"Four."}`. It uses the training chat template and sentence windows. One forward pass provides both heads. Qwen2 inference stops at the last selected layer before final normalization. Overlapping windows share cumulative sums. An input over `--max-tokens` (default 4096 including the prompt) returns HTTP 422. One inference runs at a time.
+- On a GTX 1660 Super, the warmed service took 110 ms median and 174 ms p95 over the 148 local held-out replies with the layer-20 Qwen2.5-1.5B probe in FP32. All peak windows and 147 of 148 decisions matched the saved FP16 predictions. The differing reference score was within 0.0003 of the cutoff. FP16 took 458 ms median and matched all 148 decisions. Precision and batching can affect borderline scores. These timings measure the scoring service separately from `make bench`.
+- See the [proxy setup](../README.md#goal-driven-misalignment) for capture, privacy and observability settings.
 
 ## Method
 

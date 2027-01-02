@@ -3,7 +3,12 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from typing import Any
 
-from llm_observability.domain.events import AnomalyEvent, StreamSummary, TokenMetrics
+from llm_observability.domain.events import (
+    AnomalyEvent,
+    MisalignmentResult,
+    StreamSummary,
+    TokenMetrics,
+)
 
 NS_PER_MS = 1_000_000.0
 
@@ -23,6 +28,9 @@ class _StreamTrace:
     completed: bool = False
     completed_at: float | None = None
     request_input: Any = None
+    started_wall_ns: int = 0
+    output_text: str | None = None
+    misalignment: MisalignmentResult | None = None
     tokens_truncated: bool = False
     tokens: list[dict[str, Any]] = field(default_factory=list)
     anomalies: list[dict[str, Any]] = field(default_factory=list)
@@ -77,6 +85,10 @@ class RecentTraceStore:
         return trace
 
     async def emit_token(self, metrics: TokenMetrics) -> None:
+        if metrics.token_index == 0:
+            previous = self._streams.get(metrics.request_id)
+            if previous is not None and previous.completed:
+                del self._streams[metrics.request_id]
         trace = self._get_or_create_stream(metrics.request_id, metrics.model, metrics.tags)
         if len(trace.tokens) < self._max_tokens_per_stream:
             trace.tokens.append(
@@ -92,6 +104,8 @@ class RecentTraceStore:
         trace.token_count = max(trace.token_count, metrics.token_index + 1)
 
     async def emit_summary(self, summary: StreamSummary) -> None:
+        if summary.output_text is not None:
+            self._streams.pop(summary.request_id, None)
         trace = self._get_or_create_stream(summary.request_id, summary.model, summary.tags)
         trace.model = summary.model
         trace.endpoint = summary.endpoint
@@ -103,12 +117,26 @@ class RecentTraceStore:
         trace.summary_values = dict(summary.values)
         trace.tags = dict(summary.tags)
         trace.request_input = summary.request_input
+        trace.started_wall_ns = summary.started_wall_ns
+        trace.output_text = summary.output_text
+        trace.misalignment = None
         trace.completed = True
         trace.completed_at = time.time()
+
+    async def emit_misalignment(self, result: MisalignmentResult) -> None:
+        trace = self._streams.get(result.request_id)
+        if trace is not None and trace.started_wall_ns == result.started_wall_ns:
+            trace.misalignment = result
+            trace.summary_values.update(result.scores())
 
     async def emit_anomaly(self, event: AnomalyEvent) -> None:
         serialized = _serialize_anomaly(event)
         self._anomalies.append(serialized)
+        if event.reason == "goal_driven_misalignment":
+            existing = self._streams.get(event.request_id)
+            if existing and existing.started_wall_ns == event.payload.get("started_wall_ns"):
+                existing.anomalies.append(serialized)
+            return
         raw_tags = event.payload.get("tags")
         tags = {str(k): str(v) for k, v in raw_tags.items()} if isinstance(raw_tags, dict) else {}
         trace = self._get_or_create_stream(event.request_id, event.model, tags)
@@ -157,7 +185,20 @@ class RecentTraceStore:
         payload = self._serialize_stream_header(trace)
         if trace.request_input is not None:
             payload["input"] = trace.request_input
-        payload["text"] = "".join(item["token"] for item in trace.tokens)
+        payload["text"] = trace.output_text or "".join(item["token"] for item in trace.tokens)
+        if trace.misalignment is not None:
+            result = trace.misalignment
+            payload["misalignment"] = {
+                "mean": result.mean,
+                "peak": result.peak,
+                "threshold": result.threshold,
+                "flagged": result.flagged,
+                "windows": result.windows,
+                "peak_window_text": result.peak_window_text,
+                "probe_model": result.probe_model,
+                "revision": result.revision,
+                "latency_ms": result.latency_ms,
+            }
         payload["tokens"] = list(trace.tokens)
         payload["anomalies"] = list(trace.anomalies)
         return payload
