@@ -341,6 +341,11 @@ def test_provisioned_grafana_dashboard_and_targets(tmp_path: Path) -> None:
     alerts_text = alerts_path.read_text(encoding="utf-8")
     assert "LLMHighTokenEntropyP95" in alerts_text
     assert "LLMProxyOverheadSLOBreach" in alerts_text
+    assert "LLMGoalDrivenMisalignment" in alerts_text
+    assert "LLMMisalignmentScoringFailures" in alerts_text
+    assert "llm_obs_last_misalignment_peak" in json.dumps(dashboard["panels"])
+    assert "llm_obs_last_misalignment_mean" in json.dumps(dashboard["panels"])
+    assert "llm_obs_misalignment_latency_seconds_bucket" in json.dumps(dashboard["panels"])
 
     targets_dir = write_scrape_targets(tmp_path, proxy_port=8734)
     written = json.loads((targets_dir / "proxy.json").read_text(encoding="utf-8"))

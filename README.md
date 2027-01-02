@@ -22,7 +22,8 @@ Standard LLM observability only tracks request latency and token counts. **`llm-
 - **Sub-0.1 ms Zero-Blocking Streaming Proxy**: Incremental byte-level SSE parser (`orjson`) yields upstream chunks immediately before updating per-stream metrics — benchmarked at **40,468 tok/s** with **0.0262 ms p99 overhead**, enforced by an automated `pytest` performance gate.
 - **White-Box Token Uncertainty Telemetry**: Computes online top-k Shannon entropy ($H = -\sum p_i \log p_i$ in nats), chosen-token surprisal ($-\log p$), top-k probability mass, and stream perplexity alongside TTFT/TPOT in a composable `TokenMetric` pipeline.
 - **Selective Anomaly Routing (`EntropySpikeTrigger`)**: Flags high-uncertainty tokens in real time and pushes structured `AnomalyEvent` payloads into a bounded, non-blocking `InspectionQueue` so expensive deep interpretability runs only on uncertain generations.
-- **Production MLOps Stack-as-Code**: Cardinality-bounded `PrometheusSink` (`/metrics` with allowlisted `quant` and `experiment` labels), 6 Prometheus SLO alerting rules, a 14-panel provisioned Grafana dashboard, a self-hosted **Langfuse v4** per-prompt inspector (OTLP generation spans + numeric entropy/latency/anomaly scores), a bounded per-token Trace Inspector API (`/api/v1/traces/{request_id}`), and a non-root multi-stage `Dockerfile`.
+- **[Goal-driven misalignment](#goal-driven-misalignment)** uses the saved activation probe to score completed responses asynchronously. The trace inspector shows the highest-scoring window and the calibrated threshold.
+- **Production MLOps Stack-as-Code**: Cardinality-bounded `PrometheusSink` (`/metrics` with allowlisted `quant` and `experiment` labels), 8 Prometheus alerting rules, a 16-panel provisioned Grafana dashboard, a self-hosted **Langfuse v4** per-prompt inspector (OTLP generation spans + numeric entropy/latency/anomaly scores), a bounded per-token Trace Inspector API (`/api/v1/traces/{request_id}`), and a non-root multi-stage `Dockerfile`.
 
 ---
 
@@ -41,6 +42,8 @@ flowchart LR
     end
 
     subgraph AsyncPath["Off-Hot-Path Async Pipeline"]
+        Worker["Bounded misalignment queue"]
+        Probe["Optional frozen reference model"]
         Dispatcher["AsyncTelemetryDispatcher\n(bounded queue, drop-on-full)"]
         PromSink["PrometheusSink\nGET /metrics"]
         TraceStore["RecentTraceStore\nGET /api/v1/traces"]
@@ -49,13 +52,16 @@ flowchart LR
     end
 
     subgraph MLOps["Provisioned MLOps Stack (Docker Compose)"]
-        Prom["Prometheus v3.2.1\n5s scrape + 6 SLO alert rules"]
-        Grafana["Grafana 11.5.2\n14-panel dashboard-as-code"]
+        Prom["Prometheus v3.2.1\n5s scrape + 8 alert rules"]
+        Grafana["Grafana 11.5.2\n16-panel dashboard-as-code"]
     end
 
     Client --> Proxy
     Proxy <--> Upstream
     Proxy --> SSE --> Pipeline
+    Proxy -->|"completed responses"| Worker --> Probe
+    Probe --> Dispatcher
+    Probe -->|"peak ≥ threshold"| InspQueue
     Pipeline --> Dispatcher
     Pipeline --> Trigger
     Trigger --> InspQueue
@@ -86,7 +92,7 @@ Measured live through the proxy against `Qwen3.5-4B-Q4_K_M.gguf` (`llama.cpp` CU
 1. **Pinpoint Hallucination & Guessing Risk Token-by-Token**: Factual recall (`"The capital of France is Paris."`) holds near-zero entropy (`0.00048 nats` on `" Paris"`, `1.00` perplexity, `0` spikes). In `ambiguous_choice` (`"elephant, blue, mars, 428"`), mean entropy jumps **100x** (`0.6521 nats`), spiking cleanly above `1.0 nats` on every unconstrained choice token (`"ele"` `1.02`, `" blue"` `1.26`, `" mars"` `1.20`, `"4"` `1.24`, `"2"` `1.02`, `"8"` `1.40`) while punctuation (`","`) instantly collapses back to `0.00–0.01 nats`. In `counterfactual_probe`, echoing prompt entities stays at `0.000–0.007 nats`, while refutation framing spikes to `1.45 nats`.
 2. **Quantization & Model Release Regression Testing**: Passing `X-LLM-Obs-Tag-Quant` and `X-LLM-Obs-Tag-Experiment` headers slices Grafana's entropy histograms, A/B bar gauges, and perplexity distributions by quantization level (`Q4_K_M` vs `Q8_0`) and prompt cohort — surfacing silent confidence degradation before rollout.
 3. **Zero-Waste Cold-Path Interpretability Routing**: Rather than running expensive activation/attention inspection on every request, `EntropySpikeTrigger` queues only tokens exceeding the entropy threshold (`0` spikes on deterministic traffic, selective triggers on uncertain generations).
-4. **Enforceable Production Serving SLOs**: Prometheus evaluates 6 rules out of the box — alerting on p95 token entropy spikes, elevated stream perplexity, spike bursts, proxy overhead breaching `0.1 ms` p99, and async queue backpressure drops.
+4. **Enforceable Production Serving SLOs**: Prometheus evaluates 8 rules covering proxy availability, goal-driven misalignment, scoring failures, p95 token entropy spikes, elevated stream perplexity, spike bursts, proxy overhead breaching `0.1 ms` p99, and async queue backpressure drops.
 
 <details>
 <summary>View Full 14-Panel Provisioned Grafana Dashboard (Live Capture)</summary>
@@ -98,7 +104,7 @@ Measured live through the proxy against `Qwen3.5-4B-Q4_K_M.gguf` (`llama.cpp` CU
 
 ## Hot-Path Performance
 
-Validated on every run of `make check` (`benchmarks/bench_hotpath.py`, 10 streams x 500 tokens with `top_logprobs=5` through ASGI + `SSEDecoder` + `LatencyMetric` + `EntropyMetric` + `AsyncTelemetryDispatcher`):
+The benchmark runs with capture disabled and enabled. A simulated scorer waits until all responses have finished, then the benchmark verifies that every response was scored. The table shows an earlier baseline for the same workload (`benchmarks/bench_hotpath.py`, 10 streams x 500 tokens with `top_logprobs=5` through ASGI + `SSEDecoder` + `LatencyMetric` + `EntropyMetric` + `AsyncTelemetryDispatcher`).
 
 | Metric | Measured | Target / SLO |
 | --- | --- | --- |
@@ -152,7 +158,7 @@ Open the live endpoints:
 - **Prometheus & Alert Rules**: `http://127.0.0.1:9090` (override with `PROMETHEUS_PORT`)
 - **Prometheus Scrape Endpoint**: `http://127.0.0.1:8000/metrics`
 - **Per-Token Trace Inspector**: `http://127.0.0.1:8000/api/v1/traces`
-- **Recent Entropy Spike Anomalies**: `http://127.0.0.1:8000/api/v1/anomalies`
+- **Recent Anomalies**: `http://127.0.0.1:8000/api/v1/anomalies`
 
 To run the entire stack in Docker (containerized proxy pre-wired to Langfuse + Prometheus + Grafana):
 
@@ -186,9 +192,25 @@ curl -N "http://127.0.0.1:$(make -s wt-port)/v1/chat/completions" \
 
 ---
 
-## Offline goal-driven misalignment probe
+## Goal-driven misalignment
 
-The [training guide](training/README.md) covers an independent MLflow experiment on frozen Qwen activations for goal-driven misalignment and policy circumvention (`make probe-misalignment`, [goal-driven misalignment dataset](training/datasets/README.md)). Start MLflow with `make probe-mlflow` first; on a 6 GB GPU, pause vLLM during activation extraction and restart it afterwards. Training uses a separate uv environment and leaves the proxy unchanged.
+The proxy can flag responses for review without delaying or changing the answer. It sends the conversation and generated text to a separate, local scoring process. That process replays them through the frozen model pinned by the training run. The scores come from this reference model's activations. Other generators, languages, and tasks may have different error rates.
+
+1. Use an existing run or follow the [training guide](training/README.md) to create one with `make probe-misalignment`. The two required artifacts are `probe.json` and `probe.npz`.
+2. Run `make probe-serve` to load the latest local misalignment artifact pair. With vLLM occupying a 6 GB GPU, use `make probe-serve ARGS="--device cpu"`. Check the loaded checkpoint and precision with `curl http://127.0.0.1:8091/health`.
+3. Start the proxy in a second terminal with `LLM_OBS_MISALIGNMENT__ENABLED=true make run`. For the Docker proxy, use `LLM_OBS_MISALIGNMENT__ENABLED=true make obs-up FULL=1` and bind the scorer to a trusted interface reachable from the container. Compose defaults to `http://host.docker.internal:8091`.
+4. Send a request as above. Use its `X-Request-ID` response header to inspect the trace after scoring finishes.
+
+```bash
+curl "http://127.0.0.1:$(make -s wt-port)/api/v1/traces/$REQUEST_ID"
+curl "http://127.0.0.1:$(make -s wt-port)/api/v1/anomalies?request_id=$REQUEST_ID"
+```
+
+The trace field `misalignment_status` moves from `pending` to `scored` or `unavailable`. The `misalignment` object shows the assistant-mean and peak probabilities, window count, peak excerpt, reference checkpoint, threshold, flag, and queue-inclusive latency. A peak at or above the trained `peak_threshold` emits one `goal_driven_misalignment` anomaly with `token_index=-1` for the whole response. Treat this as a review signal. The summary and the original Langfuse generation can arrive first. Numeric scores attach to the same generation when ready.
+
+Both streaming and JSON responses work without logprobs. Scoring accepts a single text choice, including reasoning deltas, with a text-only chat history or a plain completion prompt treated as a user message. The proxy skips incomplete streams, unsupported inputs, and oversized examples. Inputs with more than 256 messages, tool calls, or multiple choices are unsupported. A full scoring queue drops new jobs. Missing scores never count as aligned. Check `/health` under `telemetry.misalignment` for scored, skipped, dropped and failed jobs. `make obs-demo` reports peak probabilities and flags alongside entropy spikes. Grafana shows the latest scores and p95 scoring latency. Prometheus alerts on flagged responses, errors and queue drops.
+
+**Data handling.** Enabling this feature sends text to the configured scoring service independently of Langfuse capture settings. Use a trusted endpoint. The trace and anomaly APIs can display up to 512 characters of the peak window, even if the token trace is truncated. Langfuse receives only numbers in the follow-up score batch. The regular trace capture settings still apply.
 
 ## API Surface
 
@@ -199,7 +221,7 @@ The [training guide](training/README.md) covers an independent MLflow experiment
 | `GET /v1/models` | Upstream model discovery passthrough |
 | `GET /health` | Upstream health status plus telemetry and inspection queue depths/drops |
 | `GET /metrics` | Prometheus OpenMetrics exposition (cardinality-bounded histograms, counters, gauges) |
-| `GET /api/v1/traces` | Recent completed stream summaries (`?limit=50&model=...&experiment=...`) |
+| `GET /api/v1/traces` | Recent generation summaries (`?limit=50&model=...&experiment=...`) |
 | `GET /api/v1/traces/{request_id}` | Full token-by-token entropy, surprisal, top-k mass, latency, and anomaly trace |
 | `GET /api/v1/anomalies` | Recent fired anomaly events (`?limit=100&request_id=...`) |
 
@@ -218,6 +240,12 @@ Nested environment variables use the `LLM_OBS_` prefix and `__` delimiter (loade
 | `LLM_OBS_TELEMETRY__QUEUE_MAXSIZE` | `8192` | Bounded async dispatcher queue capacity |
 | `LLM_OBS_TELEMETRY__EMIT_STRUCTURED_LOGS` | `false` | Emit per-stream JSON telemetry summaries to logs |
 | `LLM_OBS_TELEMETRY__ENTROPY_SPIKE_THRESHOLD` | `null` | Entropy threshold in nats for `EntropySpikeTrigger` (e.g., `1.0`) |
+| `LLM_OBS_MISALIGNMENT__ENABLED` | `false` | Queue completed responses for asynchronous scoring |
+| `LLM_OBS_MISALIGNMENT__BASE_URL` | `http://127.0.0.1:8091` | Trusted service providing `POST /score` |
+| `LLM_OBS_MISALIGNMENT__THRESHOLD` | Trained peak threshold | Optional override between 0 and 1 |
+| `LLM_OBS_MISALIGNMENT__QUEUE_MAXSIZE` | `32` | Maximum waiting responses |
+| `LLM_OBS_MISALIGNMENT__MAX_CHARS` | `16384` | Combined message content and response limit |
+| `LLM_OBS_MISALIGNMENT__TIMEOUT_SECONDS` | `10` | Time limit for one scoring request |
 | `LLM_OBS_OBSERVABILITY__PROMETHEUS_ENABLED` | `true` | Enable `PrometheusSink` and `GET /metrics` |
 | `LLM_OBS_OBSERVABILITY__PROMETHEUS_TAG_LABELS` | `["quant", "experiment"]` | Allowlisted tag headers promoted to Prometheus labels |
 | `LLM_OBS_OBSERVABILITY__TRACE_STORE_ENABLED` | `true` | Enable bounded in-memory trace inspector endpoints |
@@ -242,7 +270,7 @@ Nested environment variables use the `LLM_OBS_` prefix and `__` delimiter (loade
 - `src/llm_observability/metrics/`: Composable `TokenMetric` protocol, `MetricPipeline`, `LatencyMetric`, and `EntropyMetric`.
 - `src/llm_observability/telemetry/`: `AsyncTelemetryDispatcher`, `PrometheusSink`, `RecentTraceStore`, `StructuredLogSink`, `InMemorySink`, `NoopSink`.
 - `src/llm_observability/inspector/`: Cold-path `AnomalyTrigger`, `EntropySpikeTrigger`, and non-blocking `InspectionQueue`.
-- `deploy/observability/`: Docker Compose stack, Prometheus scrape config, 6 SLO alert rules, and provisioned 14-panel Grafana dashboard.
+- `deploy/observability/`: Docker Compose stack, Prometheus scrape config, 8 alert rules, and provisioned 16-panel Grafana dashboard.
 - `benchmarks/bench_hotpath.py`: Hot-path micro-benchmark enforcing `< 0.1 ms / token` p99 proxy overhead.
 - `scripts/`: Parallel worktree manager (`worktree.py`), MLOps stack CLI (`observability.py`), and live entropy demo runner (`entropy_demo.py`).
 
@@ -255,7 +283,7 @@ make format
 make check
 ```
 
-`make check` enforces `ruff format`, `ruff check`, `mypy --strict` across all packages/tests/scripts, 45 `pytest` unit/integration/config tests, and the `< 0.1 ms` hot-path p99 benchmark gate.
+`make check` enforces `ruff format`, `ruff check`, `mypy --strict` across all packages/tests/scripts, the proxy test suite, and the `< 0.1 ms` hot-path p99 benchmark gate.
 
 ### Parallel Git Worktrees
 

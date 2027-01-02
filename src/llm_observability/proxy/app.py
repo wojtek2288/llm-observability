@@ -9,9 +9,11 @@ import httpx
 import orjson
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.background import BackgroundTask
 
 from llm_observability.config import Settings
-from llm_observability.domain.events import StreamContext
+from llm_observability.domain.events import StreamContext, StreamSummary
+from llm_observability.inspector.misalignment import MisalignmentWorker
 from llm_observability.inspector.queue import (
     AnomalyTrigger,
     InMemoryInspectionQueue,
@@ -19,7 +21,7 @@ from llm_observability.inspector.queue import (
 )
 from llm_observability.inspector.triggers import EntropySpikeTrigger
 from llm_observability.metrics.pipeline import MetricPipeline
-from llm_observability.proxy.sse import SSEDecoder, extract_token_events
+from llm_observability.proxy.sse import AnswerCapture, SSEDecoder, extract_token_events
 from llm_observability.proxy.upstream import UpstreamClient
 from llm_observability.telemetry.dispatcher import AsyncTelemetryDispatcher
 from llm_observability.telemetry.langfuse import LangfuseSink
@@ -72,6 +74,7 @@ class ProxyRuntime:
     prometheus_sink: PrometheusSink | None = None
     trace_store: RecentTraceStore | None = None
     langfuse_sink: LangfuseSink | None = None
+    misalignment: MisalignmentWorker | None = None
 
 
 def _filter_headers(headers: httpx.Headers | dict[str, str]) -> dict[str, str]:
@@ -106,6 +109,48 @@ def _extract_model_parameters(parsed_body: dict[str, Any]) -> dict[str, Any]:
     return params
 
 
+async def _observe_json_response(
+    runtime: ProxyRuntime, context: StreamContext, body: bytes, duration_ms: float
+) -> None:
+    worker = runtime.misalignment
+    if worker is None:
+        return
+    try:
+        data = orjson.loads(body)
+    except orjson.JSONDecodeError:
+        data = None
+    choices = data.get("choices") if isinstance(data, dict) and data.get("error") is None else None
+    if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        worker.skipped += 1
+        return
+    capture = AnswerCapture(worker.settings.max_chars)
+    capture.add(choices[0])
+    answer = capture.answer()
+    if not answer:
+        worker.skipped += 1
+        return
+    usage = data.get("usage")
+    count = usage.get("completion_tokens") if isinstance(usage, dict) else None
+    summary = StreamSummary(
+        request_id=context.request_id,
+        model=context.model,
+        endpoint=context.endpoint,
+        token_count=count if isinstance(count, int) and count >= 0 else 0,
+        duration_ms=duration_ms,
+        ttft_ms=None,
+        mean_tpot_ms=None,
+        mean_proxy_overhead_ms=0.0,
+        values={},
+        tags=context.tags,
+        started_wall_ns=context.started_wall_ns,
+        request_input=context.request_input,
+        model_parameters=context.model_parameters,
+        output_text=answer,
+    )
+    runtime.dispatcher.enqueue_summary(summary)
+    worker.submit(summary, answer)
+
+
 def create_app(
     settings: Settings | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -116,6 +161,7 @@ def create_app(
     prometheus_sink: PrometheusSink | None = None,
     trace_store: RecentTraceStore | None = None,
     langfuse_sink: LangfuseSink | None = None,
+    misalignment_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     cfg = settings or Settings()
     pipeline = metrics if metrics is not None else MetricPipeline.default()
@@ -187,6 +233,13 @@ def create_app(
             maxsize=cfg.telemetry.queue_maxsize,
         )
         dispatcher.start()
+        worker = (
+            MisalignmentWorker(
+                cfg.misalignment, dispatcher, resolved_inspection_queue, misalignment_transport
+            )
+            if cfg.misalignment.enabled
+            else None
+        )
         app.state.runtime = ProxyRuntime(
             settings=cfg,
             upstream=upstream,
@@ -197,10 +250,13 @@ def create_app(
             prometheus_sink=resolved_prom,
             trace_store=resolved_trace_store,
             langfuse_sink=resolved_langfuse,
+            misalignment=worker,
         )
         try:
             yield
         finally:
+            if worker is not None:
+                await worker.close()
             await dispatcher.stop()
             await upstream.aclose()
 
@@ -215,6 +271,8 @@ def create_app(
             "inspection_queue_size": runtime.inspection_queue.qsize(),
             "inspection_dropped": runtime.inspection_queue.dropped_count,
         }
+        if runtime.misalignment is not None:
+            telemetry_info["misalignment"] = runtime.misalignment.stats()
         if runtime.langfuse_sink is not None:
             telemetry_info["langfuse"] = {
                 "enabled": True,
@@ -262,6 +320,7 @@ def create_app(
             telemetry_dropped=runtime.dispatcher.dropped_count,
             inspection_queue_size=runtime.inspection_queue.qsize(),
             inspection_dropped=runtime.inspection_queue.dropped_count,
+            misalignment=runtime.misalignment.stats() if runtime.misalignment else None,
         )
         payload, content_type = runtime.prometheus_sink.render()
         return Response(content=payload, media_type=content_type)
@@ -291,6 +350,13 @@ def create_app(
         stream = runtime.trace_store.get_stream(request_id)
         if stream is None:
             raise HTTPException(status_code=404, detail="Trace not found")
+        if runtime.misalignment is not None and stream["completed"]:
+            if "misalignment" in stream:
+                stream["misalignment_status"] = "scored"
+            elif runtime.misalignment.pending(request_id):
+                stream["misalignment_status"] = "pending"
+            else:
+                stream["misalignment_status"] = "unavailable"
         return JSONResponse(content=stream)
 
     @app.get("/api/v1/anomalies")
@@ -336,6 +402,19 @@ def create_app(
         forward_headers = _filter_headers(raw_headers)
         forward_headers.setdefault("content-type", "application/json")
 
+        worker = runtime.misalignment
+        if is_stream or worker is not None:
+            context = StreamContext(
+                request_id=request_id,
+                model=model,
+                endpoint=upstream_path,
+                started_ns=time.perf_counter_ns(),
+                tags=_extract_tags(raw_headers),
+                started_wall_ns=time.time_ns(),
+                request_input=_extract_request_input(parsed_body, upstream_path),
+                model_parameters=_extract_model_parameters(parsed_body),
+            )
+
         if not is_stream:
             try:
                 upstream_resp = await runtime.upstream.post_raw(
@@ -345,15 +424,23 @@ def create_app(
                 )
             except httpx.HTTPError as exc:
                 raise HTTPException(status_code=502, detail=str(exc)) from exc
+            background = None
+            if worker is not None and upstream_resp.is_success:
+                background = BackgroundTask(
+                    _observe_json_response,
+                    runtime,
+                    context,
+                    upstream_resp.content,
+                    (time.perf_counter_ns() - context.started_ns) / 1e6,
+                )
             return Response(
                 content=upstream_resp.content,
                 status_code=upstream_resp.status_code,
                 media_type=upstream_resp.headers.get("content-type", "application/json"),
                 headers={"x-request-id": request_id},
+                background=background,
             )
 
-        started_ns = time.perf_counter_ns()
-        started_wall_ns = time.time_ns()
         try:
             upstream_resp = await runtime.upstream.open_stream(
                 upstream_path,
@@ -363,18 +450,13 @@ def create_app(
         except httpx.HTTPError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-        context = StreamContext(
-            request_id=request_id,
-            model=model,
-            endpoint=upstream_path,
-            started_ns=started_ns,
-            tags=_extract_tags(raw_headers),
-            started_wall_ns=started_wall_ns,
-            request_input=_extract_request_input(parsed_body, upstream_path),
-            model_parameters=_extract_model_parameters(parsed_body),
-        )
         session = runtime.metrics.start_stream(context)
         decoder = SSEDecoder()
+        capture = (
+            AnswerCapture(worker.settings.max_chars)
+            if worker is not None and upstream_resp.is_success
+            else None
+        )
 
         def _process_payloads(payloads: list[bytes], arrival_ns: int, parse_ns: int) -> None:
             if not payloads:
@@ -382,7 +464,7 @@ def create_app(
             per_payload_parse_ns = parse_ns // len(payloads)
             for payload in payloads:
                 extract_start = time.perf_counter_ns()
-                events = extract_token_events(payload, context, arrival_ns)
+                events = extract_token_events(payload, context, arrival_ns, capture)
                 extract_ns = time.perf_counter_ns() - extract_start
                 if not events:
                     continue
@@ -400,6 +482,7 @@ def create_app(
                             runtime.dispatcher.enqueue_anomaly(anomaly)
 
         async def iter_stream() -> AsyncIterator[bytes]:
+            completed = False
             try:
                 async for chunk in upstream_resp.aiter_bytes():
                     arrival_ns = time.perf_counter_ns()
@@ -412,10 +495,16 @@ def create_app(
                 trailing = decoder.flush()
                 flush_ns = time.perf_counter_ns() - flush_start
                 _process_payloads(trailing, flush_start, flush_ns)
+                completed = True
             finally:
                 await upstream_resp.aclose()
                 summary = session.finalize()
                 runtime.dispatcher.enqueue_summary(summary)
+                if worker is not None and capture is not None:
+                    if completed and (decoder.done or capture.finished):
+                        worker.submit(summary, capture.answer())
+                    else:
+                        worker.skipped += 1
 
         response_headers = _filter_headers(upstream_resp.headers)
         response_headers.setdefault("cache-control", "no-cache")

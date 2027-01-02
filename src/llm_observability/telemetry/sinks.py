@@ -3,7 +3,7 @@ from dataclasses import asdict
 
 import orjson
 
-from llm_observability.domain.events import StreamSummary, TokenMetrics
+from llm_observability.domain.events import MisalignmentResult, StreamSummary, TokenMetrics
 
 
 class NoopSink:
@@ -21,6 +21,10 @@ class InMemorySink:
     def __init__(self) -> None:
         self.token_metrics: list[TokenMetrics] = []
         self.summaries: list[StreamSummary] = []
+        self.misalignment_results: list[MisalignmentResult] = []
+
+    async def emit_misalignment(self, result: MisalignmentResult) -> None:
+        self.misalignment_results.append(result)
 
     async def emit_token(self, metrics: TokenMetrics) -> None:
         self.token_metrics.append(metrics)
@@ -40,7 +44,13 @@ class StructuredLogSink:
         return None
 
     async def emit_summary(self, summary: StreamSummary) -> None:
-        self._logger.info(orjson.dumps(asdict(summary)).decode("utf-8"))
+        payload = asdict(summary)
+        payload.pop("output_text")
+        self._logger.info(orjson.dumps(payload).decode("utf-8"))
+
+    async def emit_misalignment(self, result: MisalignmentResult) -> None:
+        payload = {"request_id": result.request_id, "model": result.model, **result.scores()}
+        self._logger.info(orjson.dumps(payload).decode("utf-8"))
 
     async def close(self) -> None:
         return None

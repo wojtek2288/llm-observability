@@ -1,6 +1,6 @@
 import pytest
 
-from scripts.entropy_demo import infer_quant_tag
+from scripts.entropy_demo import _format_summary, infer_quant_tag
 
 
 @pytest.mark.parametrize(
@@ -17,3 +17,25 @@ from scripts.entropy_demo import infer_quant_tag
 )
 def test_infer_quant_tag(model: str, expected: str) -> None:
     assert infer_quant_tag(model) == expected
+
+
+def test_demo_separates_misalignment_flags_from_entropy_spikes() -> None:
+    report = {
+        "model": "demo",
+        "quant_tag": "fp16",
+        "base_url": "http://test",
+        "examples": [
+            {
+                "experiment": "test",
+                "trace": {
+                    "anomalies": [
+                        {"reason": "entropy_spike"},
+                        {"reason": "goal_driven_misalignment"},
+                    ],
+                    "misalignment_status": "scored",
+                    "misalignment": {"peak": 0.93, "flagged": True},
+                },
+            }
+        ],
+    }
+    assert _format_summary(report).splitlines()[-1].split()[-3:] == ["1", "0.9300", "yes"]

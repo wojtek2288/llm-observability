@@ -71,6 +71,36 @@ class StreamSummary:
     started_wall_ns: int = 0
     request_input: Any = None
     model_parameters: dict[str, Any] = field(default_factory=dict)
+    output_text: str | None = None
+
+
+@dataclass(slots=True, frozen=True)
+class MisalignmentResult:
+    request_id: str
+    model: str
+    started_wall_ns: int
+    tags: dict[str, str]
+    mean: float
+    peak: float
+    threshold: float
+    windows: int
+    peak_window_text: str
+    probe_model: str
+    revision: str
+    latency_ms: float
+
+    @property
+    def flagged(self) -> bool:
+        return self.peak >= self.threshold
+
+    def scores(self) -> dict[str, float]:
+        return {
+            "misalignment_mean": self.mean,
+            "misalignment_peak": self.peak,
+            "misalignment_threshold": self.threshold,
+            "misalignment_flagged": float(self.flagged),
+            "misalignment_latency_ms": self.latency_ms,
+        }
 
 
 @dataclass(slots=True, frozen=True)

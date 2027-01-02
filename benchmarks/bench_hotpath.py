@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 import httpx
 import orjson
 
-from llm_observability.config import Settings, UpstreamSettings
+from llm_observability.config import MisalignmentSettings, Settings, UpstreamSettings
 from llm_observability.proxy import ProxyRuntime, create_app
 from llm_observability.telemetry.sinks import InMemorySink
 
@@ -77,7 +77,7 @@ async def _run_stream(client: httpx.AsyncClient, body: bytes) -> None:
             pass
 
 
-async def run_benchmark() -> None:
+async def run_benchmark(*, misalignment: bool = False) -> None:
     chunks = _build_chunks(TOKENS_PER_STREAM)
 
     async def handler(request: httpx.Request) -> httpx.Response:
@@ -87,12 +87,33 @@ async def run_benchmark() -> None:
             headers={"content-type": "text/event-stream"},
         )
 
+    release_probe = asyncio.Event()
+
+    async def score(request: httpx.Request) -> httpx.Response:
+        await release_probe.wait()
+        return httpx.Response(
+            200,
+            json={
+                "peak": 0.1,
+                "mean": 0.1,
+                "threshold": 0.5,
+                "windows": 1,
+                "peak_window_text": "tok0",
+                "probe_model": "bench",
+                "revision": "a" * 40,
+            },
+        )
+
     sink = InMemorySink()
-    settings = Settings(upstream=UpstreamSettings(base_url="http://bench.local"))
+    settings = Settings(
+        upstream=UpstreamSettings(base_url="http://bench.local"),
+        misalignment=MisalignmentSettings(enabled=misalignment),
+    )
     app = create_app(
         settings=settings,
         transport=httpx.MockTransport(handler),
         sinks=(sink,),
+        misalignment_transport=httpx.MockTransport(score),
     )
     body = orjson.dumps(
         {
@@ -123,6 +144,17 @@ async def run_benchmark() -> None:
             await _run_stream(client, body)
         await runtime.dispatcher.flush()
         elapsed = time.perf_counter() - started
+        release_probe.set()
+        if runtime.misalignment is not None:
+            await runtime.misalignment.flush()
+            await runtime.dispatcher.flush()
+            if len(sink.misalignment_results) != WARMUP_STREAMS + STREAMS:
+                raise SystemExit("Probe did not score every response")
+        if (
+            runtime.dispatcher.dropped_count
+            or len(sink.token_metrics) != STREAMS * TOKENS_PER_STREAM
+        ):
+            raise SystemExit("Dropped telemetry while benchmarking")
 
     overheads_ms = sorted(m.proxy_overhead_ns / 1_000_000.0 for m in sink.token_metrics)
     total_tokens = len(overheads_ms)
@@ -134,7 +166,8 @@ async def run_benchmark() -> None:
     throughput = total_tokens / elapsed
 
     print(
-        f"tokens={total_tokens} elapsed={elapsed:.3f}s throughput={throughput:,.0f} tok/s "
+        f"misalignment={misalignment} tokens={total_tokens} elapsed={elapsed:.3f}s "
+        f"throughput={throughput:,.0f} tok/s "
         f"overhead_ms(mean={mean_ms:.4f}, p50={p50_ms:.4f}, p95={p95_ms:.4f}, "
         f"p99={p99_ms:.4f}, max={max_ms:.4f})"
     )
@@ -146,6 +179,7 @@ async def run_benchmark() -> None:
 
 def main() -> None:
     asyncio.run(run_benchmark())
+    asyncio.run(run_benchmark(misalignment=True))
 
 
 if __name__ == "__main__":

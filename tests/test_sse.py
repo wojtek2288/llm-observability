@@ -1,7 +1,7 @@
 import orjson
 
 from llm_observability.domain.events import StreamContext
-from llm_observability.proxy.sse import SSEDecoder, extract_token_events
+from llm_observability.proxy.sse import AnswerCapture, SSEDecoder, extract_token_events
 
 
 def _context() -> StreamContext:
@@ -27,6 +27,17 @@ def test_sse_decoder_flush_trailing_line() -> None:
     decoder = SSEDecoder()
     assert decoder.feed(b'data: {"tail":true}') == []
     assert decoder.flush() == [b'{"tail":true}']
+
+
+def test_sse_decoder_preserves_combined_and_fragmented_events() -> None:
+    decoder = SSEDecoder()
+    assert decoder.feed(b"data: one\n\n") == [b"one"]
+    assert decoder.feed(b"data:tw") == []
+    assert decoder.feed(b"o\n\n") == [b"two"]
+    assert decoder.feed(b"data: three\n\ndata: four\n\n") == [b"three", b"four"]
+    assert not decoder.done
+    assert decoder.feed(b"data: [DONE]\n\n") == []
+    assert decoder.done
 
 
 def test_extract_token_events_with_logprobs() -> None:
@@ -64,6 +75,18 @@ def test_extract_token_events_with_logprobs() -> None:
     assert event.logprob.logprob == -0.12
     assert len(event.logprob.top_logprobs) == 2
     assert event.logprob.top_logprobs[1].token == "Hi"
+
+
+def test_capture_falls_back_to_logprob_tokens_only_when_delta_is_absent() -> None:
+    capture = AnswerCapture(32)
+    logprobs = {"content": [{"token": "Hello", "logprob": -0.5}]}
+    for choice in [
+        {"logprobs": logprobs},
+        {"delta": {"content": "!"}, "logprobs": logprobs},
+        {"delta": {"content": ""}, "logprobs": logprobs},
+    ]:
+        extract_token_events(orjson.dumps({"choices": [choice]}), _context(), 0, capture)
+    assert capture.answer() == "Hello!"
 
 
 def test_extract_token_events_without_logprobs_and_reasoning() -> None:

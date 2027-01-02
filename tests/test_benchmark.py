@@ -14,4 +14,5 @@ def test_hotpath_overhead_below_target() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "tokens=5000" in result.stdout
+    assert "misalignment=False tokens=5000" in result.stdout
+    assert "misalignment=True tokens=5000" in result.stdout

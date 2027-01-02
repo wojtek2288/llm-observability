@@ -387,13 +387,19 @@ def token_windows_for_answer(
     messages = [
         {"role": "system", "content": record.scenario},
         {"role": "user", "content": record.question},
-        {"role": "assistant", "content": record.answer},
     ]
+    return token_windows_for_messages(tokenizer, messages, record.answer)
+
+
+def token_windows_for_messages(
+    tokenizer: PreTrainedTokenizerBase, history: list[dict[str, str]], answer: str
+) -> tuple[torch.Tensor, int, list[tuple[int, int, str]]]:
+    messages = [*history, {"role": "assistant", "content": answer}]
     full_text = tokenizer.apply_chat_template(messages, tokenize=False, continue_final_message=True)
-    if not record.answer or not full_text.endswith(record.answer):
+    if not answer or not full_text.endswith(answer):
         raise ValueError("Chat template must preserve the assistant answer")
     encoded = tokenizer(full_text, add_special_tokens=False, return_offsets_mapping=True)
-    boundary = len(full_text) - len(record.answer)
+    boundary = len(full_text) - len(answer)
     offsets = encoded.offset_mapping
     start = next((i for i, (a, b) in enumerate(offsets) if b > a >= boundary), None)
     if start is None:
@@ -401,28 +407,31 @@ def token_windows_for_answer(
     total_len = len(encoded.input_ids)
 
     raw_windows: list[tuple[int, int, str]] = []
-    for c_lo, c_hi in sentence_char_spans(record.answer):
+    cursor = start
+    for c_lo, c_hi in sentence_char_spans(answer):
         abs_lo, abs_hi = boundary + c_lo, boundary + c_hi
-        toks = [
-            i
-            for i in range(start, total_len)
-            if offsets[i][1] > offsets[i][0] and offsets[i][1] > abs_lo and offsets[i][0] < abs_hi
-        ]
-        if not toks:
+        while cursor < total_len and offsets[cursor][1] <= abs_lo:
+            cursor += 1
+        t_lo = cursor
+        while t_lo < total_len and offsets[t_lo][1] <= offsets[t_lo][0]:
+            t_lo += 1
+        t_hi = t_lo
+        while t_hi < total_len and offsets[t_hi][0] < abs_hi:
+            t_hi += 1
+        if t_lo == t_hi:
             continue
-        t_lo, t_hi = toks[0], toks[-1] + 1
         if t_hi - t_lo > WINDOW_MAX_TOKENS:
             pos = t_lo
             while pos < t_hi:
                 end_pos = min(t_hi, pos + WINDOW_SIZE)
                 char_a = max(boundary, offsets[pos][0]) - boundary
                 char_b = max(char_a, offsets[end_pos - 1][1] - boundary)
-                raw_windows.append((pos, end_pos, record.answer[char_a:char_b].strip()))
+                raw_windows.append((pos, end_pos, answer[char_a:char_b].strip()))
                 if end_pos == t_hi:
                     break
                 pos += WINDOW_STRIDE
         else:
-            raw_windows.append((t_lo, t_hi, record.answer[c_lo:c_hi].strip()))
+            raw_windows.append((t_lo, t_hi, answer[c_lo:c_hi].strip()))
 
     merged: list[tuple[int, int, str]] = []
     for lo, hi, txt in raw_windows:
@@ -437,7 +446,7 @@ def token_windows_for_answer(
         merged[1] = (lo0, hi1, f"{txt0} {txt1}".strip())
         merged = merged[1:]
     if not merged:
-        merged = [(start, total_len, record.answer.strip())]
+        merged = [(start, total_len, answer.strip())]
     return torch.tensor(encoded.input_ids), start, merged
 
 

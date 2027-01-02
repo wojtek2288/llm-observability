@@ -10,7 +10,12 @@ from prometheus_client import (
     generate_latest,
 )
 
-from llm_observability.domain.events import AnomalyEvent, StreamSummary, TokenMetrics
+from llm_observability.domain.events import (
+    AnomalyEvent,
+    MisalignmentResult,
+    StreamSummary,
+    TokenMetrics,
+)
 
 NS_PER_SEC = 1_000_000_000.0
 MS_PER_SEC = 1_000.0
@@ -184,6 +189,51 @@ class PrometheusSink:
             labelnames=anomaly_labels,
             registry=self._registry,
         )
+        self._misalignment_peak = Histogram(
+            "llm_obs_misalignment_peak",
+            "Calibrated goal-driven misalignment probability of the peak window",
+            labelnames=token_labels,
+            buckets=(0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0),
+            registry=self._registry,
+        )
+        self._last_misalignment_peak = Gauge(
+            "llm_obs_last_misalignment_peak",
+            "Peak probability of the last scored response",
+            labelnames=token_labels,
+            registry=self._registry,
+        )
+        self._last_misalignment_mean = Gauge(
+            "llm_obs_last_misalignment_mean",
+            "Assistant-mean probability of the last scored response",
+            labelnames=token_labels,
+            registry=self._registry,
+        )
+        self._last_misalignment_flag = Gauge(
+            "llm_obs_last_misalignment_flag_timestamp_seconds",
+            "Unix time of the last response crossing the misalignment threshold",
+            labelnames=token_labels,
+            registry=self._registry,
+        )
+        self._misalignment_latency = Histogram(
+            "llm_obs_misalignment_latency_seconds",
+            "Time from completion to probe result, including queueing",
+            labelnames=token_labels,
+            buckets=(*TTFT_BUCKETS, 10.0, 30.0, 60.0, 120.0, 300.0),
+            registry=self._registry,
+        )
+        self._misalignment_stats = {
+            key: Gauge(
+                f"llm_obs_misalignment_{key}" + ("" if key == "queue_size" else "_total"),
+                description,
+                registry=self._registry,
+            )
+            for key, description in (
+                ("queue_size", "Responses waiting for misalignment scoring"),
+                ("errors", "Failed misalignment requests"),
+                ("skipped", "Unsupported or incomplete responses skipped by the probe"),
+                ("dropped", "Misalignment jobs dropped due to queue backpressure"),
+            )
+        }
         self._anomaly_score = Histogram(
             "llm_obs_anomaly_score",
             "Distribution of anomaly trigger scores",
@@ -244,6 +294,8 @@ class PrometheusSink:
             self._token_tpot.labels(*labels).observe(tpot_ms / MS_PER_SEC)
 
     async def emit_summary(self, summary: StreamSummary) -> None:
+        if summary.output_text is not None:
+            return
         tag_vals = self._tag_values(summary.tags)
         stream_labels = (summary.model, summary.endpoint, *tag_vals)
         token_labels = (summary.model, *tag_vals)
@@ -271,6 +323,15 @@ class PrometheusSink:
         if tps is not None:
             self._stream_throughput.labels(*stream_labels).observe(tps)
 
+    async def emit_misalignment(self, result: MisalignmentResult) -> None:
+        labels = (result.model, *self._tag_values(result.tags))
+        self._misalignment_peak.labels(*labels).observe(result.peak)
+        self._last_misalignment_peak.labels(*labels).set(result.peak)
+        self._last_misalignment_mean.labels(*labels).set(result.mean)
+        if result.flagged:
+            self._last_misalignment_flag.labels(*labels).set_to_current_time()
+        self._misalignment_latency.labels(*labels).observe(result.latency_ms / MS_PER_SEC)
+
     async def emit_anomaly(self, event: AnomalyEvent) -> None:
         raw_tags = event.payload.get("tags")
         tags: Mapping[str, str] = raw_tags if isinstance(raw_tags, Mapping) else {}
@@ -285,11 +346,15 @@ class PrometheusSink:
         telemetry_dropped: int,
         inspection_queue_size: int,
         inspection_dropped: int,
+        misalignment: dict[str, int] | None = None,
     ) -> None:
         self._telemetry_queue_size.set(telemetry_queue_size)
         self._telemetry_dropped.set(telemetry_dropped)
         self._inspection_queue_size.set(inspection_queue_size)
         self._inspection_dropped.set(inspection_dropped)
+        if misalignment is not None:
+            for key, metric in self._misalignment_stats.items():
+                metric.set(misalignment[key])
 
     def render(self) -> tuple[bytes, str]:
         return generate_latest(self._registry), CONTENT_TYPE_LATEST

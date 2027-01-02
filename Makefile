@@ -58,7 +58,7 @@ obs-status:
 obs-demo:
 	uv run python -m scripts.entropy_demo$(if $(OUTPUT), --output-json $(OUTPUT),)
 
-.PHONY: probe-mlflow probe-misalignment probe-test
+.PHONY: probe-mlflow probe-misalignment probe-serve probe-test
 
 PROBE_HOME ?= $(HOME)/.local/share/llm-observability/probes
 PROBE_ENV = MLFLOW_DISABLE_TELEMETRY=1 MLFLOW_DISABLE_AGENT_HINT=1
@@ -69,6 +69,9 @@ probe-mlflow:
 
 probe-misalignment:
 	$(PROBE_ENV) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 uv run --directory training --locked python -u -m probe.misalignment train $(ARGS)
+
+probe-serve:
+	$(PROBE_ENV) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4 uv run --directory training --locked python -m probe.serve --home "$(PROBE_HOME)" $(ARGS)
 
 probe-test:
 	$(PROBE_ENV) uv run --directory training --locked pytest -q

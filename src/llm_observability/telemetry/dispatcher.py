@@ -2,12 +2,17 @@ import asyncio
 import logging
 from collections.abc import Iterable
 
-from llm_observability.domain.events import AnomalyEvent, StreamSummary, TokenMetrics
-from llm_observability.telemetry.protocol import AnomalySink, TelemetrySink
+from llm_observability.domain.events import (
+    AnomalyEvent,
+    MisalignmentResult,
+    StreamSummary,
+    TokenMetrics,
+)
+from llm_observability.telemetry.protocol import AnomalySink, MisalignmentSink, TelemetrySink
 
 logger = logging.getLogger("llm_observability.dispatcher")
 
-type TelemetryItem = TokenMetrics | StreamSummary | AnomalyEvent | None
+type TelemetryItem = TokenMetrics | StreamSummary | AnomalyEvent | MisalignmentResult | None
 
 
 class AsyncTelemetryDispatcher:
@@ -19,6 +24,9 @@ class AsyncTelemetryDispatcher:
         self._sinks: tuple[TelemetrySink, ...] = tuple(sinks)
         self._anomaly_sinks: tuple[AnomalySink, ...] = tuple(
             sink for sink in self._sinks if isinstance(sink, AnomalySink)
+        )
+        self._misalignment_sinks = tuple(
+            sink for sink in self._sinks if isinstance(sink, MisalignmentSink)
         )
         self._queue: asyncio.Queue[TelemetryItem] = asyncio.Queue(maxsize=maxsize)
         self._task: asyncio.Task[None] | None = None
@@ -54,7 +62,10 @@ class AsyncTelemetryDispatcher:
             return True
         return self._enqueue(event)
 
-    def _enqueue(self, item: TokenMetrics | StreamSummary | AnomalyEvent) -> bool:
+    def enqueue_misalignment(self, result: MisalignmentResult) -> bool:
+        return not self._misalignment_sinks or self._enqueue(result)
+
+    def _enqueue(self, item: TelemetryItem) -> bool:
         try:
             self._queue.put_nowait(item)
             return True
@@ -100,6 +111,14 @@ class AsyncTelemetryDispatcher:
                             logger.exception(
                                 "Error emitting stream summary to %s",
                                 type(sink).__name__,
+                            )
+                elif isinstance(item, MisalignmentResult):
+                    for probe_sink in self._misalignment_sinks:
+                        try:
+                            await probe_sink.emit_misalignment(item)
+                        except Exception:
+                            logger.exception(
+                                "Error emitting misalignment score to %s", type(probe_sink).__name__
                             )
                 else:
                     for anomaly_sink in self._anomaly_sinks:

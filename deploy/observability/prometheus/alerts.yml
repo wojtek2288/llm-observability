@@ -38,6 +38,22 @@ groups:
           summary: "Sustained entropy spike anomaly rate on {{ $labels.model }}"
           description: "Entropy spike trigger firing at {{ $value | printf \"%.2f\" }}/s for experiment={{ $labels.experiment }}."
 
+      - alert: LLMGoalDrivenMisalignment
+        expr: time() - llm_obs_last_misalignment_flag_timestamp_seconds < 300
+        labels:
+          severity: warning
+        annotations:
+          summary: "Goal-driven misalignment flagged for {{ $labels.model }}"
+          description: "Review peak windows for experiment={{ $labels.experiment }} in the trace inspector."
+
+      - alert: LLMMisalignmentScoringFailures
+        expr: increase(llm_obs_misalignment_errors_total[5m]) > 0 or increase(llm_obs_misalignment_dropped_total[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Misalignment scoring failed or dropped responses"
+          description: "Check the probe service and its queue on {{ $labels.instance }}."
+
       - alert: LLMProxyOverheadSLOBreach
         expr: histogram_quantile(0.99, sum by (le) (rate(llm_obs_proxy_overhead_seconds_bucket[5m]))) > 0.0001
         for: 2m
